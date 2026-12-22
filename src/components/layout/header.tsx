@@ -2052,6 +2052,7 @@
 // OCTALVE HEADER HERO V4 POLISH
 "use client";
 
+import { lockPageScroll } from "@/lib/page-scroll-lock";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -2625,10 +2626,8 @@ export default function Header() {
   }, [mobileOpen]);
 
   useEffect(() => {
-    document.body.style.overflow = mobileOpen ? "hidden" : "";
-    return () => {
-      document.body.style.overflow = "";
-    };
+    if (!mobileOpen) return;
+    return lockPageScroll();
   }, [mobileOpen]);
 
   useEffect(() => {
@@ -2807,3 +2806,4 @@ export default function Header() {
     </header>
   );
 }
+

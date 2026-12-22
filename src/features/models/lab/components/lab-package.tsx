@@ -1,5 +1,7 @@
 "use client";
 
+import SiteDialog from "@/components/ui/site-dialog";
+
 import { useMemo, useState, type ElementType } from "react";
 import {
   Globe,
@@ -295,104 +297,112 @@ function PackageModal({
   const isWebsite = item.group === "website";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#020714]/70 px-4 py-6 backdrop-blur-sm">
-      <div className="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-[28px] border border-[#E61525]/20 bg-white">
+    <SiteDialog
+      label={item.name}
+      onClose={onClose}
+      className="flex items-center justify-center bg-[#020714]/70 px-4 py-4 backdrop-blur-sm sm:py-6"
+    >
+      <div className="relative flex max-h-full w-full max-w-3xl flex-col overflow-hidden rounded-[28px] border border-[#E61525]/20 bg-white">
         <button
+          type="button"
+          data-modal-initial-focus
           onClick={onClose}
-          className="absolute right-4 top-4 inline-flex h-10 w-10 items-center justify-center rounded-full border border-black/10 bg-white text-black/70 transition hover:bg-black/5"
+          className="absolute right-4 top-4 z-10 inline-flex h-10 w-10 items-center justify-center rounded-full border border-black/10 bg-white text-black/70 transition hover:bg-black/5"
           aria-label="Close"
         >
           <X className="h-5 w-5" />
         </button>
 
-        <div className="border-b border-black/8 px-6 py-6 sm:px-8 sm:py-8">
-          <div className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E61525]/10 text-[#E61525]">
-            <Icon className="h-7 w-7" />
+        <div className="min-h-0 overflow-y-auto overscroll-contain">
+          <div className="border-b border-black/8 px-6 py-6 sm:px-8 sm:py-8">
+            <div className="mb-4 inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E61525]/10 text-[#E61525]">
+              <Icon className="h-7 w-7" />
+            </div>
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[#E61525]">
+                  {item.category}
+                </p>
+                <h3 className="mt-2 text-3xl font-semibold tracking-[-0.04em] text-[#0B1220] sm:text-[2.2rem]">
+                  {item.name}
+                </h3>
+                <p className="mt-3 max-w-2xl text-sm leading-7 text-[#4B5563] sm:text-base">
+                  {item.summary}
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-[#E61525] px-5 py-3 text-white">
+                <div className="text-xs uppercase tracking-[0.12em] text-white/80">
+                  {isWebsite ? "Website Investment" : "Branding Investment"}
+                </div>
+                <div className="text-3xl font-semibold tracking-[-0.04em]">
+                  {item.investment}
+                </div>
+              </div>
+            </div>
           </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="grid gap-8 px-6 py-6 sm:px-8 sm:py-8 lg:grid-cols-[1.1fr_0.9fr]">
             <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[#E61525]">
-                {item.category}
+              <h4 className="text-lg font-semibold text-[#0B1220]">
+                What this package helps you achieve
+              </h4>
+              <p className="mt-3 text-sm leading-7 text-[#4B5563] sm:text-base">
+                {item.benefit}
               </p>
-              <h3 className="mt-2 text-3xl font-semibold tracking-[-0.04em] text-[#0B1220] sm:text-[2.2rem]">
-                {item.name}
-              </h3>
-              <p className="mt-3 max-w-2xl text-sm leading-7 text-[#4B5563] sm:text-base">
-                {item.summary}
-              </p>
+
+              <div className="mt-6 rounded-2xl bg-[#FFF6F7] p-5">
+                <p className="text-sm font-semibold text-[#0B1220]">Best for</p>
+                <p className="mt-2 text-sm leading-7 text-[#4B5563]">
+                  {item.bestFor}
+                </p>
+              </div>
+
+              <div className="mt-4 rounded-2xl bg-[#FAFAFA] p-5">
+                <p className="text-sm font-semibold text-[#0B1220]">
+                  Typical turnaround
+                </p>
+                <p className="mt-2 text-sm leading-7 text-[#4B5563]">
+                  {item.delivery}
+                </p>
+              </div>
             </div>
 
-            <div className="rounded-2xl bg-[#E61525] px-5 py-3 text-white">
-              <div className="text-xs uppercase tracking-[0.12em] text-white/80">
-                {isWebsite ? "Website Investment" : "Branding Investment"}
-              </div>
-              <div className="text-3xl font-semibold tracking-[-0.04em]">
-                {item.investment}
-              </div>
+            <div>
+              <h4 className="text-lg font-semibold text-[#0B1220]">
+                Full package details
+              </h4>
+              <ul className="mt-4 space-y-3">
+                {item.details.map((detail) => (
+                  <li
+                    key={detail}
+                    className="flex items-start gap-3 text-sm text-[#374151]"
+                  >
+                    <span className="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-[#E61525]" />
+                    <span>{detail}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
-        </div>
 
-        <div className="grid gap-8 px-6 py-6 sm:px-8 sm:py-8 lg:grid-cols-[1.1fr_0.9fr]">
-          <div>
-            <h4 className="text-lg font-semibold text-[#0B1220]">
-              What this package helps you achieve
-            </h4>
-            <p className="mt-3 text-sm leading-7 text-[#4B5563] sm:text-base">
-              {item.benefit}
+          <div className="flex flex-col gap-3 border-t border-black/8 px-6 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+            <p className="text-xs leading-6 text-[#6B7280]">
+              Scope, timeline, and final delivery may vary slightly based on
+              business needs, content readiness, and requested functionality.
             </p>
 
-            <div className="mt-6 rounded-2xl bg-[#FFF6F7] p-5">
-              <p className="text-sm font-semibold text-[#0B1220]">Best for</p>
-              <p className="mt-2 text-sm leading-7 text-[#4B5563]">
-                {item.bestFor}
-              </p>
-            </div>
-
-            <div className="mt-4 rounded-2xl bg-[#FAFAFA] p-5">
-              <p className="text-sm font-semibold text-[#0B1220]">
-                Typical turnaround
-              </p>
-              <p className="mt-2 text-sm leading-7 text-[#4B5563]">
-                {item.delivery}
-              </p>
-            </div>
+            <a
+              href="/start-project"
+              className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-[#E61525] px-6 text-sm font-semibold text-white transition hover:bg-[#c81421]"
+            >
+              Start with Octalve Lab
+            </a>
           </div>
-
-          <div>
-            <h4 className="text-lg font-semibold text-[#0B1220]">
-              Full package details
-            </h4>
-            <ul className="mt-4 space-y-3">
-              {item.details.map((detail) => (
-                <li
-                  key={detail}
-                  className="flex items-start gap-3 text-sm text-[#374151]"
-                >
-                  <span className="mt-1 inline-block h-2.5 w-2.5 shrink-0 rounded-full bg-[#E61525]" />
-                  <span>{detail}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-
-        <div className="flex flex-col gap-3 border-t border-black/8 px-6 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-          <p className="text-xs leading-6 text-[#6B7280]">
-            Scope, timeline, and final delivery may vary slightly based on
-            business needs, content readiness, and requested functionality.
-          </p>
-
-          <a
-            href="/start-project"
-            className="inline-flex min-h-[48px] items-center justify-center rounded-full bg-[#E61525] px-6 text-sm font-semibold text-white transition hover:bg-[#c81421]"
-          >
-            Start with Octalve Lab
-          </a>
         </div>
       </div>
-    </div>
+    </SiteDialog>
   );
 }
 

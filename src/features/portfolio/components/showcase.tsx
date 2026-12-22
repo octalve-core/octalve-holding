@@ -1,5 +1,7 @@
 "use client";
 
+import SiteDialog from "@/components/ui/site-dialog";
+
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 
@@ -288,39 +290,25 @@ function BrandingPreviewModal({
   project: BrandingProject | null;
   onClose: () => void;
 }) {
-  useEffect(() => {
-    if (!project) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onClose();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [project, onClose]);
-
   if (!project) return null;
 
   return (
-    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 sm:p-6">
-      <button
-        type="button"
-        aria-label="Close preview"
-        onClick={onClose}
-        className="absolute inset-0 bg-slate-950/72 backdrop-blur-sm"
-      />
-
-      <div className="relative z-[121] w-full max-w-6xl overflow-hidden rounded-[28px] bg-white shadow-[0_30px_100px_rgba(15,23,42,0.28)]">
-        <div className="grid max-h-[90vh] overflow-y-auto lg:grid-cols-[1.05fr_0.95fr]">
+    <SiteDialog
+      label={project.title}
+      onClose={onClose}
+      className="flex items-center justify-center bg-slate-950/72 p-4 backdrop-blur-sm sm:p-6"
+    >
+      <div className="relative flex max-h-full w-full max-w-6xl flex-col overflow-hidden rounded-[28px] bg-white shadow-[0_30px_100px_rgba(15,23,42,0.28)]">
+        <button
+          type="button"
+          onClick={onClose}
+          data-modal-initial-focus
+          aria-label="Close modal"
+          className="absolute right-4 top-4 z-10 inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50"
+        >
+          <CloseIcon />
+        </button>
+        <div className="grid min-h-0 overflow-y-auto overscroll-contain lg:grid-cols-[1.05fr_0.95fr]">
           <div className="relative min-h-[320px] bg-slate-100 sm:min-h-[420px] lg:min-h-[640px]">
             <Image
               src={project.image}
@@ -332,15 +320,6 @@ function BrandingPreviewModal({
           </div>
 
           <div className="relative p-6 sm:p-8 lg:p-10">
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close modal"
-              className="absolute right-4 top-4 inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50"
-            >
-              <CloseIcon />
-            </button>
-
             <div className="pr-14">
               <div className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-medium uppercase tracking-[0.14em] text-slate-700">
                 {project.type}
@@ -385,7 +364,7 @@ function BrandingPreviewModal({
           </div>
         </div>
       </div>
-    </div>
+    </SiteDialog>
   );
 }
 

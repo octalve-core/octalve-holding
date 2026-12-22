@@ -1,8 +1,10 @@
 "use client";
 
+import SiteDialog from "@/components/ui/site-dialog";
+
 import Image, { StaticImageData } from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import frame1 from "@/assets/portfolio/brand1.png";
 import frame2 from "@/assets/portfolio/brand2.png";
@@ -88,24 +90,6 @@ function ProjectCard({
 export default function LabBranding() {
   const [activeFrame, setActiveFrame] = useState<ProjectFrame | null>(null);
 
-  useEffect(() => {
-    function handleEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setActiveFrame(null);
-      }
-    }
-
-    if (activeFrame) {
-      document.body.style.overflow = "hidden";
-      document.addEventListener("keydown", handleEscape);
-    }
-
-    return () => {
-      document.body.style.overflow = "";
-      document.removeEventListener("keydown", handleEscape);
-    };
-  }, [activeFrame]);
-
   return (
     <>
       <section
@@ -150,10 +134,11 @@ export default function LabBranding() {
       </section>
 
       {activeFrame && (
-        <div
-          className="fixed inset-0 z-[100] flex items-center justify-center px-4 py-6 sm:px-6"
+        <SiteDialog
+          label={activeFrame.title}
+          onClose={() => setActiveFrame(null)}
+          className="flex items-center justify-center px-4 py-4 sm:px-6 sm:py-6"
           style={{ backgroundColor: SECTION_COLORS.modalBg }}
-          onClick={() => setActiveFrame(null)}
         >
           <div
             className="relative w-full max-w-[1500px]"
@@ -167,12 +152,13 @@ export default function LabBranding() {
                 backgroundColor: SECTION_COLORS.closeBg,
                 color: SECTION_COLORS.closeText,
               }}
+              data-modal-initial-focus
               aria-label="Close image preview"
             >
               <CloseIcon />
             </button>
 
-            <div className="relative h-[72vh] min-h-[320px] w-full overflow-hidden rounded-[28px] bg-black shadow-[0_24px_70px_rgba(0,0,0,0.30)]">
+            <div className="relative h-[min(72dvh,calc(100dvh-3rem))] w-full overflow-hidden rounded-[28px] bg-black shadow-[0_24px_70px_rgba(0,0,0,0.30)]">
               <Image
                 src={activeFrame.image}
                 alt={activeFrame.title}
@@ -185,7 +171,7 @@ export default function LabBranding() {
               <div className="pointer-events-none absolute inset-0 rounded-[28px] shadow-[inset_0_-40px_100px_rgba(0,0,0,0.12)]" />
             </div>
           </div>
-        </div>
+        </SiteDialog>
       )}
     </>
   );

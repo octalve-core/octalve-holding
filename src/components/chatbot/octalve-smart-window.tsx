@@ -1378,6 +1378,8 @@
 
 "use client";
 
+import SiteDialog from "@/components/ui/site-dialog";
+
 import {
   Fragment,
   useEffect,
@@ -2314,24 +2316,6 @@ export default function OctalveSmartWindow() {
     return () => mediaQuery.removeListener(updateDeviceState);
   }, []);
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    document.body.style.overflow = "hidden";
-
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        closeChat();
-      }
-    };
-
-    document.addEventListener("keydown", onEscape);
-
-    return () => {
-      document.body.style.overflow = "";
-      document.removeEventListener("keydown", onEscape);
-    };
-  }, [isOpen, closeChat]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -2405,12 +2389,12 @@ export default function OctalveSmartWindow() {
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-[90] flex flex-col"
+    <SiteDialog
+      label="Octalve Smart chat"
+      onClose={closeChat}
+      closeOnBackdrop={false}
+      className="flex flex-col"
       style={{ backgroundColor: UI_COLORS.pageBg }}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Octalve Smart chat"
     >
       <div className="flex h-1 w-full flex-none">
         <div className="w-1/4" style={{ backgroundColor: UI_COLORS.red }} />
@@ -2449,6 +2433,7 @@ export default function OctalveSmartWindow() {
         <button
           onClick={closeChat}
           className="absolute right-4 inline-flex h-11 w-11 items-center justify-center rounded-full text-slate-900 transition hover:bg-slate-100 sm:right-6"
+          data-modal-initial-focus
           aria-label="Close chat"
         >
           <CloseIcon />
@@ -2619,6 +2604,7 @@ export default function OctalveSmartWindow() {
           </div>
         </div>
       </div>
-    </div>
+    </SiteDialog>
   );
 }
+
