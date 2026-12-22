@@ -1,8 +1,10 @@
 "use client";
 
+import SiteDialog from "@/components/ui/site-dialog";
+
 import Script from "next/script";
 import { useEffect, useState, type ReactNode } from "react";
-import { CalendarDays, ShieldCheck, Sparkles, X } from "lucide-react";
+import { ShieldCheck, Sparkles, X } from "lucide-react";
 
 declare global {
   interface Window {
@@ -63,25 +65,6 @@ export default function ContactProjectBrief() {
   useEffect(() => {
     reloadTallyEmbeds();
   }, []);
-
-  useEffect(() => {
-    if (!isMeetingModalOpen) return;
-
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setIsMeetingModalOpen(false);
-      }
-    };
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", handleEscape);
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleEscape);
-    };
-  }, [isMeetingModalOpen]);
 
   return (
     <section
@@ -326,21 +309,13 @@ function MeetingModal({
   if (!isOpen) return null;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Book a meeting with Octalve"
-      className="fixed inset-0 z-[100] flex items-center justify-center px-4 py-6"
+    <SiteDialog
+      label="Book a meeting with Octalve"
+      onClose={onClose}
+      className="flex items-center justify-center bg-slate-950/55 px-4 py-4 backdrop-blur-sm sm:py-6"
     >
-      <button
-        type="button"
-        aria-label="Close meeting modal"
-        onClick={onClose}
-        className="absolute inset-0 bg-slate-950/55 backdrop-blur-sm"
-      />
-
-      <div className="relative z-10 flex max-h-[92vh] w-full max-w-5xl flex-col overflow-hidden rounded-[32px] border border-white/20 bg-white shadow-[0_30px_100px_rgba(15,23,42,0.35)]">
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 bg-[linear-gradient(180deg,#FFFFFF_0%,#F8FBFF_100%)] px-5 py-5 sm:px-6">
+      <div className="relative flex max-h-full w-full max-w-5xl flex-col overflow-hidden rounded-[32px] border border-white/20 bg-white shadow-[0_30px_100px_rgba(15,23,42,0.35)]">
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-slate-200 bg-[linear-gradient(180deg,#FFFFFF_0%,#F8FBFF_100%)] px-4 py-3 sm:px-6 sm:py-4">
           <div>
             <span
               className="inline-flex rounded-full border px-3 py-1 text-xs font-medium"
@@ -366,6 +341,7 @@ function MeetingModal({
           <button
             type="button"
             onClick={onClose}
+            data-modal-initial-focus
             aria-label="Close modal"
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:border-[#0064E0]/30 hover:bg-[#0064E0]/5 hover:text-[#0064E0] focus:outline-none focus:ring-4 focus:ring-[#0064E0]/10"
           >
@@ -373,7 +349,7 @@ function MeetingModal({
           </button>
         </div>
 
-        <div className="min-h-0 overflow-y-auto bg-white p-3 sm:p-4">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-white p-3 sm:p-4">
           <div className="overflow-hidden rounded-[24px] border border-slate-200 bg-white shadow-[0_8px_30px_rgba(15,23,42,0.04)]">
             <iframe
               src={CALENDLY_EMBED_URL}
@@ -383,7 +359,7 @@ function MeetingModal({
           </div>
         </div>
 
-        <div className="border-t border-slate-200 bg-slate-50 px-5 py-4 text-center">
+        <div className="shrink-0 border-t border-slate-200 bg-slate-50 px-5 py-2 text-center sm:py-3">
           <button
             type="button"
             onClick={onClose}
@@ -397,6 +373,6 @@ function MeetingModal({
           </button>
         </div>
       </div>
-    </div>
+    </SiteDialog>
   );
 }

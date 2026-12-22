@@ -1,8 +1,10 @@
 "use client";
 
+import SiteDialog from "@/components/ui/site-dialog";
+
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { SUITE_COLORS, backedByLogos, suiteAssets } from "../suite-data";
 
 function ArrowRight() {
@@ -16,44 +18,30 @@ function CalendlyModal({
   open: boolean;
   onClose: () => void;
 }) {
-  useEffect(() => {
-    if (!open) return;
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-
-    document.body.style.overflow = "hidden";
-    document.addEventListener("keydown", onKeyDown);
-
-    return () => {
-      document.body.style.overflow = "";
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open, onClose]);
-
   if (!open) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-[120] bg-black/70 backdrop-blur-md"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Book a call"
-      onClick={onClose}
+    <SiteDialog
+      label="Book a call"
+      onClose={onClose}
+      className="bg-black/70 backdrop-blur-md"
     >
-      <div className="flex min-h-full items-center justify-center p-4 sm:p-6">
+      <div
+        data-modal-backdrop
+        className="flex h-full items-center justify-center p-4 sm:p-6"
+      >
         <div
-          className="relative w-full max-w-4xl overflow-hidden rounded-3xl bg-white shadow-[0_30px_100px_rgba(0,0,0,0.35)] ring-1 ring-black/10"
+          className="relative flex max-h-full w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-white shadow-[0_30px_100px_rgba(0,0,0,0.35)] ring-1 ring-black/10"
           onClick={(event) => event.stopPropagation()}
         >
-          <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3 sm:px-6">
+          <div className="flex shrink-0 items-center justify-between border-b border-slate-200 px-4 py-3 sm:px-6">
             <div className="text-sm font-medium text-slate-900">
               Book a Free 30-minute Call
             </div>
 
             <button
               type="button"
+              data-modal-initial-focus
               onClick={onClose}
               className="inline-flex items-center gap-2 rounded-full bg-slate-100 px-4 py-2 text-sm font-medium text-slate-900 hover:bg-slate-200"
             >
@@ -61,7 +49,7 @@ function CalendlyModal({
             </button>
           </div>
 
-          <div className="h-[78vh] min-h-[520px] w-full">
+          <div className="h-[78dvh] min-h-0 w-full overflow-y-auto overscroll-contain">
             <iframe
               title="Calendly booking"
               className="h-full w-full"
@@ -73,7 +61,7 @@ function CalendlyModal({
           </div>
         </div>
       </div>
-    </div>
+    </SiteDialog>
   );
 }
 

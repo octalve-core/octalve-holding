@@ -271,9 +271,10 @@
 
 "use client";
 
+import SiteDialog from "@/components/ui/site-dialog";
+
 import Image from "next/image";
-import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { useState } from "react";
 
 const proofImages = [
   "/images/leap-proof/01.jpg",
@@ -292,111 +293,64 @@ const proofImages = [
 
 export default function LeapProofGallery() {
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
-  const [mounted, setMounted] = useState(false);
+  const lightbox = selectedImage ? (
+    <SiteDialog
+      label="Proof image preview"
+      onClose={() => setSelectedImage(null)}
+      className="leap-proof-lightbox"
+      onContextMenu={(event) => event.preventDefault()}
+      onDragStart={(event) => event.preventDefault()}
+    >
+      {/* CLOSE BUTTON */}
+      <button
+        type="button"
+        className="leap-proof-lightbox-close"
+        data-modal-initial-focus
+        aria-label="Close image preview"
+        onClick={() => setSelectedImage(null)}
+      >
+        <svg
+          width="22"
+          height="22"
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M6 6L18 18M18 6L6 18"
+            stroke="currentColor"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+          />
+        </svg>
+      </button>
 
-  /*
-   * We only create the portal after the client has mounted.
-   * This prevents document/body access during SSR.
-   */
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+      {/* IMAGE AREA */}
+      <div
+        className="leap-proof-lightbox-content"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <Image
+          src={selectedImage}
+          alt="Octalve Leap proof document"
+          width={1400}
+          height={1800}
+          quality={90}
+          draggable={false}
+          className="leap-proof-lightbox-image"
+          onContextMenu={(event) => event.preventDefault()}
+          onDragStart={(event) => event.preventDefault()}
+        />
 
-  /*
-   * Lightbox behaviour:
-   * - lock page scrolling
-   * - ESC closes
-   * - restore scrolling when closed
-   */
-  useEffect(() => {
-    if (!selectedImage) return;
+        {/* Protection layer */}
+        <span className="leap-proof-image-guard" aria-hidden="true" />
+      </div>
 
-    const previousOverflow = document.body.style.overflow;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setSelectedImage(null);
-      }
-    };
-
-    document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [selectedImage]);
-
-  /*
-   * The popup is rendered directly into document.body.
-   *
-   * This is important because it keeps the popup outside
-   * any parent overflow, transform or stacking context.
-   */
-  const lightbox =
-    mounted && selectedImage
-      ? createPortal(
-          <div
-            className="leap-proof-lightbox"
-            role="dialog"
-            aria-modal="true"
-            aria-label="Proof image preview"
-            onClick={() => setSelectedImage(null)}
-            onContextMenu={(event) => event.preventDefault()}
-            onDragStart={(event) => event.preventDefault()}
-          >
-            {/* CLOSE BUTTON */}
-            <button
-              type="button"
-              className="leap-proof-lightbox-close"
-              aria-label="Close image preview"
-              onClick={() => setSelectedImage(null)}
-            >
-              <svg
-                width="22"
-                height="22"
-                viewBox="0 0 24 24"
-                fill="none"
-                aria-hidden="true"
-              >
-                <path
-                  d="M6 6L18 18M18 6L6 18"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </button>
-
-            {/* IMAGE AREA */}
-            <div
-              className="leap-proof-lightbox-content"
-              onClick={(event) => event.stopPropagation()}
-            >
-              <Image
-                src={selectedImage}
-                alt="Octalve Leap proof document"
-                width={1400}
-                height={1800}
-                quality={90}
-                draggable={false}
-                className="leap-proof-lightbox-image"
-                onContextMenu={(event) => event.preventDefault()}
-                onDragStart={(event) => event.preventDefault()}
-              />
-
-              {/* Protection layer */}
-              <span className="leap-proof-image-guard" aria-hidden="true" />
-            </div>
-
-            <p className="leap-proof-lightbox-hint">
-              Click outside the document to close
-            </p>
-          </div>,
-          document.body,
-        )
-      : null;
+      <p className="leap-proof-lightbox-hint">
+        Click outside the document to close
+      </p>
+    </SiteDialog>
+  ) : null;
 
   return (
     <>
@@ -816,7 +770,6 @@ export default function LeapProofGallery() {
 
           inset: 0;
 
-          z-index: 2147483000;
 
           display: flex;
 
@@ -908,7 +861,7 @@ export default function LeapProofGallery() {
           top: 20px;
           right: 20px;
 
-          z-index: 2147483002;
+          z-index: 3;
 
           display: flex;
 
@@ -947,7 +900,7 @@ export default function LeapProofGallery() {
           bottom: 17px;
           left: 50%;
 
-          z-index: 2147483002;
+          z-index: 3;
 
           margin: 0;
 
