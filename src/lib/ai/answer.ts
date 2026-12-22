@@ -1,3 +1,4 @@
+import { readSseEvents } from "./sse";
 import type { RetrievedSource } from "./retrieve";
 import type { OctalveModelMatch } from "./octalve-models";
 import { buildApprovedLinks } from "./octalve-links";
@@ -14,6 +15,7 @@ type GenerateAnswerInput = {
   strongMatch: boolean;
   sources?: RetrievedSource[];
   recommendedModels?: OctalveModelMatch[];
+  signal?: AbortSignal;
 };
 
 type ProviderName = "openai" | "gemini";
@@ -53,11 +55,6 @@ type GeminiStreamEvent = {
   };
 };
 
-type SseEvent = {
-  event: string | null;
-  data: string;
-};
-
 function getRequiredEnv(name: string) {
   const value = process.env[name]?.trim();
   if (!value) {
@@ -81,7 +78,15 @@ function getOptionalBooleanEnv(name: string) {
 }
 
 function getProviderTimeoutMs() {
-  return getOptionalNumberEnv("AI_PROVIDER_TIMEOUT_MS") ?? 9000;
+  return Math.max(
+    1000,
+    Math.min(55_000, getOptionalNumberEnv("AI_PROVIDER_TIMEOUT_MS") ?? 42_000),
+  );
+}
+
+function providerSignal(signal?: AbortSignal) {
+  const timeout = AbortSignal.timeout(getProviderTimeoutMs());
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
 }
 
 function cleanText(value: string) {
@@ -159,7 +164,7 @@ Conversation behavior:
 - If two models fit, explain the order clearly and simply.
 - Example: “This sounds like Leap first, then Lab.”
 - Do not over-explain every answer.
-- Keep most responses to 2–4 short paragraphs unless more detail is clearly useful.
+- Answer concisely when the request is simple, and fully address complex requests with useful detail.
 
 Answer quality rules:
 - Identify the likely pain point behind the message.
@@ -227,78 +232,6 @@ ${transcript}
   `);
 }
 
-function parseSseBlock(block: string): SseEvent | null {
-  const lines = block.split("\n");
-  let event: string | null = null;
-  const dataLines: string[] = [];
-
-  for (const rawLine of lines) {
-    const line = rawLine.trimEnd();
-
-    if (!line || line.startsWith(":")) continue;
-
-    if (line.startsWith("event:")) {
-      event = line.slice("event:".length).trim();
-      continue;
-    }
-
-    if (line.startsWith("data:")) {
-      dataLines.push(line.slice("data:".length).trimStart());
-    }
-  }
-
-  if (dataLines.length === 0) return null;
-
-  return {
-    event,
-    data: dataLines.join("\n"),
-  };
-}
-
-async function* readSseEvents(response: Response): AsyncGenerator<SseEvent> {
-  if (!response.body) {
-    throw new Error("Streaming response body is missing");
-  }
-
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-
-  while (true) {
-    const { done, value } = await reader.read();
-
-    buffer += decoder.decode(value ?? new Uint8Array(), { stream: !done });
-    buffer = buffer.replace(/\r\n/g, "\n");
-
-    let boundaryIndex = buffer.indexOf("\n\n");
-
-    while (boundaryIndex !== -1) {
-      const block = buffer.slice(0, boundaryIndex).trim();
-      buffer = buffer.slice(boundaryIndex + 2);
-
-      if (block) {
-        const event = parseSseBlock(block);
-        if (event) {
-          yield event;
-        }
-      }
-
-      boundaryIndex = buffer.indexOf("\n\n");
-    }
-
-    if (done) {
-      const finalBlock = buffer.trim();
-      if (finalBlock) {
-        const event = parseSseBlock(finalBlock);
-        if (event) {
-          yield event;
-        }
-      }
-      break;
-    }
-  }
-}
-
 function extractGeminiTextChunk(event: GeminiStreamEvent) {
   const text =
     event.candidates?.[0]?.content?.parts
@@ -314,7 +247,7 @@ async function* streamWithOpenAI(
   const apiKey = getRequiredEnv("OPENAI_API_KEY");
   const model = getRequiredEnv("OPENAI_MODEL");
   const maxOutputTokens =
-    getOptionalNumberEnv("OPENAI_MAX_OUTPUT_TOKENS") ?? 450;
+    getOptionalNumberEnv("OPENAI_MAX_OUTPUT_TOKENS") ?? 1800;
   const temperature = getOptionalNumberEnv("OPENAI_TEMPERATURE");
 
   const payload: {
@@ -323,6 +256,7 @@ async function* streamWithOpenAI(
     input: string;
     max_output_tokens: number;
     stream: true;
+    store: false;
     text: {
       format: {
         type: "text";
@@ -340,6 +274,7 @@ async function* streamWithOpenAI(
     input: messagesToPlainText(input.messages),
     max_output_tokens: maxOutputTokens,
     stream: true,
+    store: false,
     text: {
       format: {
         type: "text",
@@ -353,7 +288,7 @@ async function* streamWithOpenAI(
 
   const response = await fetch("https://api.openai.com/v1/responses", {
     method: "POST",
-    signal: AbortSignal.timeout(getProviderTimeoutMs()),
+    signal: providerSignal(input.signal),
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",
@@ -363,8 +298,8 @@ async function* streamWithOpenAI(
   });
 
   if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`OpenAI error: ${errorText}`);
+    await response.body?.cancel();
+    throw new Error(`OpenAI request failed (${response.status})`);
   }
 
   for await (const sseEvent of readSseEvents(response)) {
@@ -389,6 +324,8 @@ async function* streamWithOpenAI(
       continue;
     }
 
+    if (type === "response.completed") return;
+
     if (type === "response.failed") {
       throw new Error(
         parsed.response?.error?.message ||
@@ -407,6 +344,7 @@ async function* streamWithOpenAI(
       throw new Error(parsed.error?.message || "OpenAI streaming error");
     }
   }
+  throw new Error("OpenAI stream ended without completion");
 }
 
 async function* streamWithGemini(
@@ -415,7 +353,7 @@ async function* streamWithGemini(
   const apiKey = getRequiredEnv("GEMINI_API_KEY");
   const model = getRequiredEnv("GEMINI_MODEL");
   const maxOutputTokens =
-    getOptionalNumberEnv("GEMINI_MAX_OUTPUT_TOKENS") ?? 450;
+    getOptionalNumberEnv("GEMINI_MAX_OUTPUT_TOKENS") ?? 1800;
   const temperature = getOptionalNumberEnv("GEMINI_TEMPERATURE");
 
   const generationConfig: {
@@ -433,7 +371,7 @@ async function* streamWithGemini(
     `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,
     {
       method: "POST",
-      signal: AbortSignal.timeout(getProviderTimeoutMs()),
+      signal: providerSignal(input.signal),
       headers: {
         "Content-Type": "application/json",
         Accept: "text/event-stream",
@@ -468,8 +406,8 @@ async function* streamWithGemini(
   );
 
   if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Gemini error: ${errorText}`);
+    await response.body?.cancel();
+    throw new Error(`Gemini request failed (${response.status})`);
   }
 
   for await (const sseEvent of readSseEvents(response)) {
@@ -491,10 +429,13 @@ async function* streamWithGemini(
     }
 
     const textChunk = extractGeminiTextChunk(parsed);
-    if (textChunk) {
-      yield textChunk;
-    }
+    if (textChunk) yield textChunk;
+    const reason = parsed.candidates?.[0]?.finishReason;
+    if (reason === "STOP") return;
+    if (reason && reason !== "FINISH_REASON_UNSPECIFIED")
+      throw new Error("Gemini response incomplete");
   }
+  throw new Error("Gemini stream ended without completion");
 }
 
 function getProviderHandler(name: string) {
@@ -526,9 +467,15 @@ export async function* generateAnswerStream(
       yielded = true;
       yield chunk;
     }
+    if (!yielded) throw new Error("AI provider returned no text");
     return;
   } catch (primaryError) {
-    if (yielded || !enableFallback || fallback === primary) {
+    if (
+      input.signal?.aborted ||
+      yielded ||
+      !enableFallback ||
+      fallback === primary
+    ) {
       throw primaryError;
     }
 

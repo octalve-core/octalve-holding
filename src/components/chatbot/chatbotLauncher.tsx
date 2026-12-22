@@ -1,33 +1,3 @@
-// "use client";
-
-// import OctalveSmartWindow from "./octalve-smart-window";
-// import { useOctalveSmart } from "./octalve-smart-provider";
-
-// export default function ChatbotLauncher() {
-//   const { isOpen, openChat, closeChat } = useOctalveSmart();
-
-//   return (
-//     <>
-//       <button
-//         onClick={() => {
-//           if (isOpen) {
-//             closeChat();
-//             return;
-//           }
-
-//           openChat();
-//         }}
-//         className="fixed bottom-5 right-5 z-[85] flex h-14 w-14 items-center justify-center rounded-full bg-blue-500 text-xl text-white shadow-lg shadow-blue-950/40 transition hover:bg-blue-400"
-//         aria-label="Open Octalve Smart"
-//       >
-//         {isOpen ? "×" : "✦"}
-//       </button>
-
-//       <OctalveSmartWindow />
-//     </>
-//   );
-// }
-
 "use client";
 
 import Image from "next/image";
@@ -35,39 +5,41 @@ import OctalveSmartWindow from "./octalve-smart-window";
 import { useOctalveSmart } from "./octalve-smart-provider";
 
 export default function ChatbotLauncher() {
-  const { isOpen, openChat, closeChat } = useOctalveSmart();
-
+  const { isOpen, openChat, hasUnread } = useOctalveSmart();
   return (
     <>
       <button
-        onClick={() => {
-          if (isOpen) {
-            closeChat();
-            return;
-          }
-
-          openChat();
+        id="octalve-smart-launcher"
+        type="button"
+        onClick={() => openChat()}
+        hidden={isOpen}
+        className={`fixed z-[85] h-[60px] w-[60px] items-center justify-center rounded-full bg-[#0B0D10] shadow-[0_10px_32px_rgba(0,0,0,0.32)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#80B8FF] ${isOpen ? "hidden" : "inline-flex"}`}
+        style={{
+          bottom: "max(16px, env(safe-area-inset-bottom))",
+          right: "max(16px, env(safe-area-inset-right))",
         }}
-        className="fixed bottom-5 right-5 z-[85] inline-flex h-[68px] w-[68px] items-center justify-center rounded-full transition-transform duration-200 hover:scale-[1.03] active:scale-[0.98] sm:bottom-6 sm:right-6 sm:h-[74px] sm:w-[74px]"
-        aria-label={isOpen ? "Close Octalve Smart" : "Open Octalve Smart"}
-        title={isOpen ? "Close Octalve Smart" : "Open Octalve Smart"}
+        aria-label={
+          hasUnread ? "Open Octalve Smart: new response" : "Open Octalve Smart"
+        }
+        aria-expanded={isOpen}
+        aria-controls={isOpen ? "octalve-smart-panel" : undefined}
+        title="Open Octalve Smart"
       >
-        {isOpen ? (
-          <span className="inline-flex h-[68px] w-[68px] items-center justify-center rounded-full bg-[#050816] text-[34px] font-light leading-none text-white shadow-[0_18px_44px_rgba(2,6,23,0.42)] sm:h-[74px] sm:w-[74px]">
-            ×
-          </span>
-        ) : (
-          <Image
-            src="/smarticon/octalvesmart.png"
-            alt="Open Octalve Smart"
-            width={60}
-            height={60}
-            priority
-            className="h-[50px] w-[50px] rounded-full object-contain shadow-[0_18px_44px_rgba(2,6,23,0.42)] sm:h-[65px] sm:w-[65px]"
+        <Image
+          src="/smarticon/octalvesmart.png"
+          alt=""
+          width={60}
+          height={60}
+          priority
+          className="h-full w-full rounded-full object-contain"
+        />
+        {hasUnread && (
+          <span
+            aria-hidden="true"
+            className="absolute right-0 top-0 h-3.5 w-3.5 rounded-full border-2 border-[#0B0D10] bg-[#80B8FF]"
           />
         )}
       </button>
-
       <OctalveSmartWindow />
     </>
   );

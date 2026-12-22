@@ -10,6 +10,7 @@ import {
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 type ChatMessage = {
   role: "user" | "assistant";
@@ -57,21 +58,58 @@ function userFacingErrorMessage() {
   return "Octalve Smart could not complete the live AI response right now. Please try again in a moment.";
 }
 
+/** Bound customer-facing retrieval latency without cancelling shared crawler refreshes. */
+async function retrieveWithDeadline(query: string, signal: AbortSignal) {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let listener: (() => void) | undefined;
+  try {
+    return await Promise.race([
+      retrieveWebsiteContext(query),
+      new Promise<never>((_, reject) => {
+        listener = () => reject(new Error("Request cancelled"));
+        if (signal.aborted) listener();
+        else signal.addEventListener("abort", listener, { once: true });
+        timer = setTimeout(
+          () => reject(new Error("Retrieval timed out")),
+          12_000,
+        );
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+    if (listener) signal.removeEventListener("abort", listener);
+  }
+}
+
 export async function POST(request: NextRequest) {
   try {
-    const body = (await request.json()) as { messages?: unknown };
-    const messages = normalizeMessages(body.messages);
-
+    if (Number(request.headers.get("content-length")) > 128_000) {
+      return NextResponse.json(
+        { error: "Request too large." },
+        { status: 413 },
+      );
+    }
+    const raw = await request.text();
+    if (raw.length > 128_000)
+      return NextResponse.json(
+        { error: "Request too large." },
+        { status: 413 },
+      );
+    let body: { messages?: unknown };
+    try {
+      body = JSON.parse(raw);
+    } catch {
+      return NextResponse.json({ error: "Invalid request." }, { status: 400 });
+    }
+    const messages = normalizeMessages(body?.messages);
     const latestUserMessage = [...messages]
       .reverse()
       .find((message) => message.role === "user");
-
-    if (!latestUserMessage?.content) {
+    if (!latestUserMessage?.content)
       return NextResponse.json(
         { error: "A user message is required." },
         { status: 400 },
       );
-    }
 
     const retrievalQuery = buildRetrievalQuery(messages);
     const businessContext = detectBusinessContext(latestUserMessage.content);
@@ -81,38 +119,40 @@ export async function POST(request: NextRequest) {
       3,
     );
     const encoder = new TextEncoder();
-
+    const abort = new AbortController();
+    const deadline = AbortSignal.timeout(56_000);
+    const signal = AbortSignal.any([abort.signal, request.signal, deadline]);
+    let cancelled = false;
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
+        const canWrite = () =>
+          !cancelled && !request.signal.aborted && !abort.signal.aborted;
         const send = (event: string, payload: unknown) => {
-          controller.enqueue(encoder.encode(toSseFrame(event, payload)));
+          if (canWrite())
+            controller.enqueue(encoder.encode(toSseFrame(event, payload)));
         };
-
-        const close = () => {
-          try {
-            controller.close();
-          } catch {
-            // ignore close errors
-          }
-        };
-
-        let retrieval = {
-          context: "",
-          sources: [] as Awaited<
-            ReturnType<typeof retrieveWebsiteContext>
-          >["sources"],
-          strongMatch: false,
-        };
-
+        const heartbeat = setInterval(() => {
+          if (canWrite()) controller.enqueue(encoder.encode(": keepalive\n\n"));
+        }, 10_000);
+        let wroteAnyText = false;
         try {
           send("status", { phase: "retrieving" });
-
+          let retrieval = {
+            context: "",
+            sources: [] as Awaited<
+              ReturnType<typeof retrieveWebsiteContext>
+            >["sources"],
+            strongMatch: false,
+          };
           try {
-            retrieval = await retrieveWebsiteContext(retrievalQuery);
-          } catch (retrievalError) {
-            console.error("[api/chat] retrieval error:", retrievalError);
+            retrieval = await retrieveWithDeadline(retrievalQuery, signal);
+          } catch {
+            if (signal.aborted) throw new Error("Request cancelled");
+            console.warn(
+              "[api/chat] Knowledge retrieval unavailable; using existing guided fallback.",
+            );
           }
-
+          if (signal.aborted) throw new Error("Request cancelled");
           send("meta", {
             sources: retrieval.sources,
             mode: retrieval.strongMatch ? "website-first" : "fallback-guided",
@@ -128,42 +168,42 @@ export async function POST(request: NextRequest) {
               sources: retrieval.sources,
             }),
           });
-
           send("status", { phase: "generating" });
-
-          let wroteAnyText = false;
-
           for await (const chunk of generateAnswerStream({
             messages,
             context: retrieval.context,
             strongMatch: retrieval.strongMatch,
             sources: retrieval.sources,
             recommendedModels,
+            signal,
           })) {
+            if (signal.aborted) throw new Error("Request cancelled");
             if (!chunk) continue;
-
-            wroteAnyText = true;
+            if (chunk.trim()) wroteAnyText = true;
             send("delta", { text: chunk });
           }
-
-          if (!wroteAnyText) {
-            send("error", {
-              message:
-                "Octalve Smart finished without returning text. Please try again.",
-            });
-          }
-
+          if (!wroteAnyText) throw new Error("No text returned");
           send("done", { ok: true });
-          close();
-        } catch (error) {
-          console.error("[api/chat] POST stream error:", error);
-
-          send("error", {
-            message: userFacingErrorMessage(),
-          });
-          send("done", { ok: false });
-          close();
+        } catch {
+          if (canWrite()) {
+            console.warn("[api/chat] AI response incomplete");
+            send("error", { message: userFacingErrorMessage() });
+            send("done", { ok: false, partial: wroteAnyText });
+          }
+        } finally {
+          clearInterval(heartbeat);
+          if (!cancelled) {
+            try {
+              controller.close();
+            } catch {
+              /* Already closed by the transport. */
+            }
+          }
         }
+      },
+      cancel() {
+        cancelled = true;
+        abort.abort();
       },
     });
 
@@ -175,13 +215,10 @@ export async function POST(request: NextRequest) {
         "X-Accel-Buffering": "no",
       },
     });
-  } catch (error) {
-    console.error("[api/chat] POST setup error:", error);
-
+  } catch {
+    console.warn("[api/chat] Unable to start response");
     return NextResponse.json(
-      {
-        error: "Unable to start Octalve Smart.",
-      },
+      { error: "Unable to start Octalve Smart." },
       { status: 500 },
     );
   }

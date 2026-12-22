@@ -1,14 +1,7 @@
 "use client";
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-
-export type MessageRole = "assistant" | "user";
-
-export type ChatMessage = {
-  id: number;
-  role: MessageRole;
-  content: string;
-};
+import { readSseEvents } from "@/lib/ai/sse";
 
 export type SourceItem = {
   site: string;
@@ -16,38 +9,19 @@ export type SourceItem = {
   url: string;
   path: string;
 };
-
-export type CtaItem = {
-  label: string;
-  url: string;
-  description: string;
-};
-
-export type StreamStatus = "retrieving" | "generating" | null;
-
-type ChatStreamMeta = {
+export type CtaItem = { label: string; url: string; description: string };
+export type MessageRole = "assistant" | "user";
+export type AnswerState =
+  "streaming" | "complete" | "partial" | "error" | "stopped";
+export type ChatMessage = {
+  id: number;
+  role: MessageRole;
+  content: string;
+  state?: AnswerState;
   sources?: SourceItem[];
-  mode?: string;
-  prompts?: string[];
   cta?: CtaItem | null;
 };
-
-type ChatStreamDelta = {
-  text?: string;
-};
-
-type ChatStreamError = {
-  message?: string;
-};
-
-type ChatStreamStatus = {
-  phase?: StreamStatus;
-};
-
-type SseEvent = {
-  event: string | null;
-  data: string;
-};
+export type StreamStatus = "retrieving" | "generating" | null;
 
 type OctalveSmartContextValue = {
   isOpen: boolean;
@@ -55,141 +29,121 @@ type OctalveSmartContextValue = {
   closeChat: () => void;
   startNewChat: () => void;
   sendMessage: (rawText?: string) => Promise<void>;
+  retryLast: () => Promise<void>;
   stopGenerating: () => void;
   chatInput: string;
   setChatInput: (value: string) => void;
   messages: ChatMessage[];
   suggestions: string[];
   isLoading: boolean;
-  mode: string | null;
-  sources: SourceItem[];
-  cta: CtaItem | null;
   streamStatus: StreamStatus;
+  hasUnread: boolean;
 };
 
 const DEFAULT_PROMPTS = [
-  "I need a business website for my company",
-  "Which Octalve model fits my business?",
-  "Tell me about Octalve Suite",
-  "Can Octalve build an AI chatbot for my website?",
+  "Which Octalve service fits my business?",
+  "Tell me about Octalve's website packages",
+  "I need help with an Octalve service",
 ];
-
 const INITIAL_MESSAGES: ChatMessage[] = [
   {
     id: 1,
     role: "assistant",
     content:
-      "Welcome to Octalve Smart. Tell me what you are trying to build, fix, improve, or automate, and I will guide you to the right Octalve solution.",
+      "Hello! I'm Octalve Smart. Ask about our services, find the right solution for your business, or get help with an existing service.",
+    state: "complete",
   },
 ];
+const STORAGE_KEY = "octalve-smart.session.v1";
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_MESSAGES = 60;
+
+function saveSession(messages: ChatMessage[]) {
+  try {
+    if (messages.length <= 1) sessionStorage.removeItem(STORAGE_KEY);
+    else
+      sessionStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          savedAt: Date.now(),
+          messages: messages.slice(-MAX_MESSAGES).map((m) => ({
+            ...m,
+            content: m.content.slice(0, 24000),
+            state: m.state === "streaming" ? "partial" : m.state,
+          })),
+        }),
+      );
+  } catch {
+    /* Private browsing or quota restrictions: in-memory chat still works. */
+  }
+}
+
+function restoreSession(): ChatMessage[] {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "null");
+    if (
+      !saved ||
+      typeof saved.savedAt !== "number" ||
+      Date.now() - saved.savedAt > SESSION_TTL_MS ||
+      !Array.isArray(saved.messages)
+    ) {
+      sessionStorage.removeItem(STORAGE_KEY);
+      return INITIAL_MESSAGES;
+    }
+    const items = saved.messages
+      .filter(
+        (m: ChatMessage) =>
+          m &&
+          Number.isSafeInteger(m.id) &&
+          (m.role === "user" || m.role === "assistant") &&
+          typeof m.content === "string" &&
+          (!m.state ||
+            ["complete", "partial", "error", "stopped", "streaming"].includes(
+              m.state,
+            )),
+      )
+      .slice(-MAX_MESSAGES)
+      .map((m: ChatMessage) => ({
+        id: m.id,
+        role: m.role,
+        content: m.content.slice(0, 24000),
+        state: m.state === "streaming" ? "partial" : m.state,
+        sources: validSources(m.sources),
+        cta: validCta(m.cta),
+      }));
+    return items.length ? items : INITIAL_MESSAGES;
+  } catch {
+    return INITIAL_MESSAGES;
+  }
+}
+
+function validSources(value: unknown): SourceItem[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(
+      (s): s is SourceItem =>
+        !!s &&
+        typeof s === "object" &&
+        ["site", "title", "url", "path"].every(
+          (key) => typeof s[key] === "string",
+        ),
+    )
+    .slice(0, 4);
+}
+
+function validCta(value: unknown): CtaItem | null {
+  if (!value || typeof value !== "object") return null;
+  const c = value as CtaItem;
+  return typeof c.label === "string" &&
+    typeof c.url === "string" &&
+    typeof c.description === "string"
+    ? c
+    : null;
+}
 
 const OctalveSmartContext = createContext<OctalveSmartContextValue | null>(
   null,
 );
-
-function parseSseBlock(block: string): SseEvent | null {
-  const lines = block.split("\n");
-  let event: string | null = null;
-  const dataLines: string[] = [];
-
-  for (const rawLine of lines) {
-    const line = rawLine.trimEnd();
-
-    if (!line || line.startsWith(":")) continue;
-
-    if (line.startsWith("event:")) {
-      event = line.slice("event:".length).trim();
-      continue;
-    }
-
-    if (line.startsWith("data:")) {
-      dataLines.push(line.slice("data:".length).trimStart());
-    }
-  }
-
-  if (dataLines.length === 0) return null;
-
-  return {
-    event,
-    data: dataLines.join("\n"),
-  };
-}
-
-function stripMarkdown(value: string) {
-  return value
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1")
-    .replace(/\*\*([^*]+)\*\*/g, "$1")
-    .replace(/`([^`]+)`/g, "$1")
-    .trim();
-}
-
-function extractQuotedPhrases(value: string) {
-  const matches = [
-    ...value.matchAll(/"([^"]{6,100})"/g),
-    ...value.matchAll(/“([^”]{6,100})”/g),
-  ];
-
-  return matches.map((match) => match[1].trim());
-}
-
-function extractSuggestedPromptsFromAnswer(content: string) {
-  const candidates: string[] = [];
-  const blocks = content
-    .split(/\n{2,}/)
-    .map((block) => block.trim())
-    .filter(Boolean);
-
-  const addCandidate = (value: string) => {
-    const cleaned = stripMarkdown(value)
-      .replace(/^(-|•|\d+\.)\s*/, "")
-      .replace(/^Reply with:\s*/i, "")
-      .replace(/^You can say:\s*/i, "")
-      .replace(/^Next step:\s*/i, "")
-      .replace(/^Recommended next step:\s*/i, "")
-      .trim()
-      .replace(/^["“]|["”]$/g, "");
-
-    if (cleaned.length < 6 || cleaned.length > 100) return;
-
-    if (
-      !candidates.some((item) => item.toLowerCase() === cleaned.toLowerCase())
-    ) {
-      candidates.push(cleaned);
-    }
-  };
-
-  for (const block of blocks) {
-    const lines = block
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean);
-
-    for (const line of lines) {
-      if (/^(-|•|\d+\.)\s+/.test(line)) {
-        addCandidate(line);
-      }
-
-      if (/\?$/.test(stripMarkdown(line))) {
-        addCandidate(line);
-      }
-
-      if (
-        /^(Reply with|You can say|Next step|Recommended next step):/i.test(line)
-      ) {
-        const value = line.split(":").slice(1).join(":");
-        value
-          .split(/,|\|/)
-          .map((item) => item.trim())
-          .filter(Boolean)
-          .forEach(addCandidate);
-      }
-    }
-  }
-
-  extractQuotedPhrases(content).forEach(addCandidate);
-
-  return candidates.slice(0, 4);
-}
 
 export function OctalveSmartProvider({
   children,
@@ -199,128 +153,103 @@ export function OctalveSmartProvider({
   const [isOpen, setIsOpen] = useState(false);
   const [chatInput, setChatInput] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>(INITIAL_MESSAGES);
-  const [suggestions, setSuggestions] = useState<string[]>(DEFAULT_PROMPTS);
+  const [suggestions, setSuggestions] = useState(DEFAULT_PROMPTS);
   const [isLoading, setIsLoading] = useState(false);
-  const [mode, setMode] = useState<string | null>(null);
-  const [sources, setSources] = useState<SourceItem[]>([]);
-  const [cta, setCta] = useState<CtaItem | null>(null);
   const [streamStatus, setStreamStatus] = useState<StreamStatus>(null);
-
-  const messagesRef = useRef(messages);
-  const abortRef = useRef<AbortController | null>(null);
+  const [hasUnread, setHasUnread] = useState(false);
+  const messagesRef = useRef(INITIAL_MESSAGES);
+  const openRef = useRef(false);
+  const restoredRef = useRef(false);
+  const activeRef = useRef<{
+    controller: AbortController;
+    messageId: number;
+  } | null>(null);
+  const nextId = useRef(2);
+  const saveAt = useRef(0);
 
   useEffect(() => {
-    messagesRef.current = messages;
-  }, [messages]);
+    const persist = () => {
+      if (restoredRef.current) saveSession(messagesRef.current);
+    };
+    window.addEventListener("pagehide", persist);
+    return () => {
+      window.removeEventListener("pagehide", persist);
+      activeRef.current?.controller.abort();
+      activeRef.current = null;
+    };
+  }, []);
 
-  function stopGenerating() {
-    abortRef.current?.abort();
-    abortRef.current = null;
-    setIsLoading(false);
-    setStreamStatus(null);
+  function updateMessages(value: ChatMessage[], persist = true) {
+    messagesRef.current = value;
+    setMessages(value);
+    if (persist) saveSession(value);
   }
-
-  function resetState() {
-    stopGenerating();
-    setMessages(INITIAL_MESSAGES);
-    setSuggestions(DEFAULT_PROMPTS);
-    setChatInput("");
-    setIsLoading(false);
-    setMode(null);
-    setSources([]);
-    setCta(null);
-    setStreamStatus(null);
+  function restoreOnce() {
+    if (restoredRef.current) return;
+    restoredRef.current = true;
+    const restored = restoreSession();
+    nextId.current = Math.max(1, ...restored.map((m) => m.id)) + 1;
+    updateMessages(restored, false);
   }
-
+  function openPanel() {
+    restoreOnce();
+    openRef.current = true;
+    setIsOpen(true);
+    setHasUnread(false);
+  }
   function closeChat() {
-    stopGenerating();
+    openRef.current = false;
     setIsOpen(false);
   }
-
+  function stopGenerating() {
+    const active = activeRef.current;
+    if (!active) return;
+    // Invalidate the request before abort: late events cannot touch the next turn.
+    activeRef.current = null;
+    active.controller.abort();
+    updateMessages(
+      messagesRef.current.map((m) =>
+        m.id === active.messageId ? { ...m, state: "stopped", cta: null } : m,
+      ),
+    );
+    setIsLoading(false);
+    setStreamStatus(null);
+  }
   function startNewChat() {
-    resetState();
-    setIsOpen(true);
+    stopGenerating();
+    restoredRef.current = true;
+    updateMessages(INITIAL_MESSAGES);
+    setSuggestions(DEFAULT_PROMPTS);
+    setChatInput("");
+    openPanel();
   }
 
-  async function sendMessageInternal(
-    rawText?: string,
-    baseMessages?: ChatMessage[],
-  ) {
-    const messageText = (rawText ?? chatInput).trim();
-
-    if (!messageText || isLoading) return;
-
-    const activeMessages = baseMessages ?? messagesRef.current;
-    const requestMessages = [
-      ...activeMessages,
-      {
-        id: Date.now(),
-        role: "user" as const,
-        content: messageText,
-      },
-    ];
-
-    const assistantMessageId = Date.now() + 1;
-
-    setMessages([
-      ...requestMessages,
-      {
-        id: assistantMessageId,
-        role: "assistant",
-        content: "",
-      },
+  async function runTurn(history: ChatMessage[]) {
+    if (activeRef.current) return;
+    const messageId = nextId.current++;
+    const controller = new AbortController();
+    const active = { controller, messageId };
+    activeRef.current = active;
+    const current = () => activeRef.current === active;
+    const patch = (patchValue: Partial<ChatMessage>, persist = false) => {
+      if (current())
+        updateMessages(
+          messagesRef.current.map((m) =>
+            m.id === messageId ? { ...m, ...patchValue } : m,
+          ),
+          persist,
+        );
+    };
+    updateMessages([
+      ...history.slice(-(MAX_MESSAGES - 1)),
+      { id: messageId, role: "assistant", content: "", state: "streaming" },
     ]);
-
-    setChatInput("");
     setIsLoading(true);
     setStreamStatus("retrieving");
-    setCta(null);
-
-    const requestController = new AbortController();
-    abortRef.current = requestController;
-
-    let streamedText = "";
-    let buffer = "";
-
-    const appendAssistantText = (delta: string) => {
-      if (!delta) return;
-
-      streamedText += delta;
-
-      setMessages((prev) =>
-        prev.map((message) =>
-          message.id === assistantMessageId
-            ? { ...message, content: message.content + delta }
-            : message,
-        ),
-      );
-    };
-
-    const replaceAssistantText = (text: string) => {
-      streamedText = text;
-
-      setMessages((prev) =>
-        prev.map((message) =>
-          message.id === assistantMessageId
-            ? { ...message, content: text }
-            : message,
-        ),
-      );
-    };
-
-    const removeEmptyAssistantPlaceholder = () => {
-      setMessages((prev) =>
-        prev.filter(
-          (message) =>
-            !(
-              message.id === assistantMessageId &&
-              message.role === "assistant" &&
-              !message.content.trim()
-            ),
-        ),
-      );
-    };
-
+    let text = "";
+    let complete = false;
+    let failed = false;
+    const deadline = window.setTimeout(() => controller.abort(), 75_000);
     try {
       const response = await fetch("/api/chat", {
         method: "POST",
@@ -329,163 +258,108 @@ export function OctalveSmartProvider({
           Accept: "text/event-stream",
         },
         body: JSON.stringify({
-          messages: requestMessages.map(({ role, content }) => ({
-            role,
-            content,
-          })),
+          messages: history
+            .filter(
+              (m) =>
+                m.id !== 1 &&
+                m.content.trim() &&
+                (m.role === "user" || m.state === "complete" || !m.state),
+            )
+            .slice(-12)
+            .map(({ role, content }) => ({ role, content })),
         }),
-        signal: requestController.signal,
+        signal: controller.signal,
       });
-
-      if (!response.ok) {
-        throw new Error("Failed to start Octalve Smart stream");
-      }
-
-      if (!response.body) {
-        throw new Error("Missing response stream");
-      }
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-
-      while (true) {
-        const { done, value } = await reader.read();
-
-        buffer += decoder.decode(value ?? new Uint8Array(), { stream: !done });
-        buffer = buffer.replace(/\r\n/g, "\n");
-
-        let boundaryIndex = buffer.indexOf("\n\n");
-
-        while (boundaryIndex !== -1) {
-          const block = buffer.slice(0, boundaryIndex).trim();
-          buffer = buffer.slice(boundaryIndex + 2);
-
-          if (block) {
-            const parsed = parseSseBlock(block);
-
-            if (parsed) {
-              switch (parsed.event) {
-                case "meta": {
-                  const meta = JSON.parse(parsed.data) as ChatStreamMeta;
-
-                  setSources(
-                    Array.isArray(meta.sources) ? meta.sources.slice(0, 8) : [],
-                  );
-                  setMode(typeof meta.mode === "string" ? meta.mode : null);
-                  setCta(meta.cta ?? null);
-
-                  if (Array.isArray(meta.prompts) && meta.prompts.length > 0) {
-                    setSuggestions(meta.prompts.slice(0, 6));
-                  }
-
-                  break;
-                }
-
-                case "status": {
-                  const status = JSON.parse(parsed.data) as ChatStreamStatus;
-                  setStreamStatus(status.phase ?? null);
-                  break;
-                }
-
-                case "delta": {
-                  const delta = JSON.parse(parsed.data) as ChatStreamDelta;
-                  appendAssistantText(delta.text ?? "");
-                  break;
-                }
-
-                case "error": {
-                  const errorPayload = JSON.parse(
-                    parsed.data,
-                  ) as ChatStreamError;
-                  const message =
-                    errorPayload.message ??
-                    "Octalve Smart could not complete the response.";
-
-                  if (!streamedText.trim()) {
-                    replaceAssistantText(message);
-                  }
-
-                  setIsLoading(false);
-                  setStreamStatus(null);
-                  break;
-                }
-
-                case "done": {
-                  setIsLoading(false);
-                  setStreamStatus(null);
-                  break;
-                }
-
-                default:
-                  break;
-              }
-            }
+      if (
+        !response.ok ||
+        !response.headers.get("content-type")?.includes("text/event-stream")
+      )
+        throw new Error("Unable to start stream");
+      for await (const frame of readSseEvents(response)) {
+        if (!current()) return;
+        const data = JSON.parse(frame.data);
+        if (frame.event === "status") {
+          if (data.phase === "generating" || data.phase === "retrieving")
+            setStreamStatus(data.phase);
+        } else if (frame.event === "meta") {
+          patch({
+            sources: validSources(data.sources),
+            cta: validCta(data.cta),
+          });
+          if (Array.isArray(data.prompts)) {
+            const prompts = data.prompts
+              .filter(
+                (p: unknown): p is string =>
+                  typeof p === "string" && p.length > 0 && p.length <= 180,
+              )
+              .slice(0, 4);
+            if (prompts.length) setSuggestions(prompts);
           }
-
-          boundaryIndex = buffer.indexOf("\n\n");
-        }
-
-        if (done) {
+        } else if (frame.event === "delta" && typeof data.text === "string") {
+          text += data.text;
+          const persist = Date.now() - saveAt.current > 1000;
+          if (persist) saveAt.current = Date.now();
+          patch({ content: text }, persist);
+        } else if (frame.event === "error") {
+          failed = true;
+        } else if (frame.event === "done") {
+          complete = data.ok === true && !failed && !!text.trim();
           break;
         }
       }
-
-      const extractedPrompts = extractSuggestedPromptsFromAnswer(streamedText);
-      if (extractedPrompts.length >= 2) {
-        setSuggestions(extractedPrompts);
-      }
-    } catch (error) {
-      if (requestController.signal.aborted) {
-        if (!streamedText.trim()) {
-          removeEmptyAssistantPlaceholder();
-        }
-
+    } catch {
+      /* Preserve partial text and offer retry below. */
+    } finally {
+      window.clearTimeout(deadline);
+      if (current()) {
+        patch(
+          {
+            state: complete ? "complete" : text.trim() ? "partial" : "error",
+            ...(complete ? {} : { cta: null }),
+          },
+          true,
+        );
+        activeRef.current = null;
         setIsLoading(false);
         setStreamStatus(null);
-        return;
-      }
-
-      const message =
-        error instanceof Error
-          ? error.message
-          : "Octalve Smart could not complete the response.";
-
-      if (!streamedText.trim()) {
-        replaceAssistantText(message);
-      }
-
-      setIsLoading(false);
-      setStreamStatus(null);
-    } finally {
-      if (abortRef.current === requestController) {
-        abortRef.current = null;
+        if (!openRef.current) setHasUnread(true);
       }
     }
   }
 
   async function sendMessage(rawText?: string) {
-    await sendMessageInternal(rawText);
+    restoreOnce();
+    const content = (rawText ?? chatInput).trim().slice(0, 3000);
+    if (!content || activeRef.current) return;
+    setChatInput("");
+    await runTurn([
+      ...messagesRef.current,
+      { id: nextId.current++, role: "user", content },
+    ]);
+  }
+
+  async function retryLast() {
+    if (activeRef.current) return;
+    const history = messagesRef.current;
+    const last = history.at(-1);
+    if (
+      last?.role !== "assistant" ||
+      last.id === 1 ||
+      !history.some((m) => m.role === "user")
+    )
+      return;
+    await runTurn(history.slice(0, -1));
   }
 
   function openChat(prompt?: string) {
-    stopGenerating();
-    setIsOpen(true);
-
-    const cleanPrompt = prompt?.trim();
-    if (!cleanPrompt) return;
-
-    const baseMessages = [...INITIAL_MESSAGES];
-    setMessages(baseMessages);
-    setSuggestions(DEFAULT_PROMPTS);
-    setChatInput("");
-    setMode(null);
-    setSources([]);
-    setCta(null);
-    setStreamStatus(null);
-
-    window.setTimeout(() => {
-      void sendMessageInternal(cleanPrompt, baseMessages);
-    }, 60);
+    openPanel();
+    const content = prompt?.trim();
+    if (!content) return;
+    if (activeRef.current) {
+      setChatInput(content.slice(0, 3000)); // Preserve active answer; draft next question instead.
+    } else {
+      void sendMessage(content);
+    }
   }
 
   return (
@@ -496,16 +370,15 @@ export function OctalveSmartProvider({
         closeChat,
         startNewChat,
         sendMessage,
+        retryLast,
         stopGenerating,
         chatInput,
         setChatInput,
         messages,
         suggestions,
         isLoading,
-        mode,
-        sources,
-        cta,
         streamStatus,
+        hasUnread,
       }}
     >
       {children}
@@ -515,10 +388,7 @@ export function OctalveSmartProvider({
 
 export function useOctalveSmart() {
   const context = useContext(OctalveSmartContext);
-
-  if (!context) {
+  if (!context)
     throw new Error("useOctalveSmart must be used within OctalveSmartProvider");
-  }
-
   return context;
 }

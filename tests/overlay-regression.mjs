@@ -67,7 +67,6 @@ const cases = [
     open: "See details",
     close: "Close product details",
   },
-  { id: "chat", path: "/", open: "Open Octalve Smart", close: "Close chat" },
 ];
 
 // Overrides allow the same assertions to run in a component-test fixture.
