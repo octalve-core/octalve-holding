@@ -1,16 +1,5 @@
-import Header from "@/components/layout/header";
-import Footer from "@/components/layout/footer";
+import SiteShell, { type SiteShellProps } from "@/components/layout/site-shell";
 
-type ModelShellProps = {
-  children: React.ReactNode;
-};
-
-export default function ModelShell({ children }: ModelShellProps) {
-  return (
-    <main className="bg-slate-50">
-      <Header />
-      {children}
-      <Footer />
-    </main>
-  );
+export default function ModelShell({ className = "", ...props }: SiteShellProps) {
+  return <SiteShell {...props} className={`bg-slate-50 ${className}`} />;
 }

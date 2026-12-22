@@ -45,7 +45,7 @@ const products: Product[] = [
 
 export default function OneHero() {
   return (
-    <section className="relative isolate overflow-hidden bg-[#050816] px-4 py-16 sm:px-6 sm:py-20 lg:px-8 lg:py-24">
+    <section className="holding-hero relative isolate overflow-hidden bg-[#050816] px-4 pb-16 [--holding-hero-space:4rem] sm:px-6 sm:pb-20 sm:[--holding-hero-space:5rem] lg:px-8 lg:pb-24 lg:[--holding-hero-space:6rem]">
       <div
         className="absolute inset-0"
         style={{

@@ -7,9 +7,8 @@ import { OlamideFocus } from "./sections/focus";
 
 export function OlamideIsmailProfilePage() {
   return (
-    <ModelShell>
+    <ModelShell secondaryNavigation={<LeadershipStripNav />}>
       <div className="bg-[#F5F7F8]">
-        <LeadershipStripNav />
         <OlamideHero />
         <OlamideStory />
         <OlamideFocus />

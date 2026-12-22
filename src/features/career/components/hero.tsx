@@ -3,7 +3,7 @@ import careerBg from "@/assets/trends/explore.jpg";
 
 export default function CareerHero() {
   return (
-    <section className="relative isolate overflow-hidden">
+    <section className="holding-hero relative isolate overflow-hidden">
       <div className="absolute inset-0">
         <Image
           src={careerBg}
@@ -15,7 +15,7 @@ export default function CareerHero() {
         <div className="absolute inset-0 bg-black/85" />
       </div>
 
-      <div className="relative mx-auto flex min-h-[60vh] max-w-[1280px] items-center justify-center px-5 py-16 text-center sm:px-6 lg:px-8 lg:py-20">
+      <div className="relative mx-auto flex min-h-[60svh] max-w-[1280px] items-center justify-center px-5 py-16 text-center sm:px-6 lg:px-8 lg:py-20">
         <div className="max-w-3xl">
           <span className="inline-flex rounded-full border border-white/15 bg-white/10 px-4 py-1 text-sm font-medium text-white/85 backdrop-blur-sm">
             Career

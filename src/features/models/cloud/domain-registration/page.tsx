@@ -11,8 +11,8 @@ import DomainFaq from "./components/domain-faq";
 
 export default function DomainRegistrationPage() {
   return (
-    <ModelShell>
-      <CloudStripNav />
+    <ModelShell secondaryNavigation={<CloudStripNav />}>
+
       <Hero />
       {/* <Overview /> */}
       <Plans />

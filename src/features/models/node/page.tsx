@@ -8,7 +8,7 @@ import NodeHero from "./components/node-hero";
 
 export default function NodePage() {
   return (
-    <ModelShell>
+    <ModelShell layout="immersive">
       <NodeHero />
       {/* <NodeOverview /> */}
       {/* <NodeWhy /> */}

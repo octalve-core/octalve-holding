@@ -5,7 +5,7 @@ import CareerApplicationForm from "./components/applicationform";
 
 export default function CareerPage() {
   return (
-    <ModelShell>
+    <ModelShell layout="immersive">
       <CareerHero />
       <CareerApplicationForm />
     </ModelShell>

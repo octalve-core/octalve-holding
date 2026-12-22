@@ -5,7 +5,7 @@ import PortfolioShowcase from "././components/showcase";
 
 export default function PortfolioPage() {
   return (
-    <ModelShell>
+    <ModelShell layout="immersive">
       <PortfolioHero />
       <PortfolioShowcase />
     </ModelShell>

@@ -10,8 +10,8 @@ import CTA from "./components/CTA";
 
 export default function ServerPage() {
   return (
-    <ModelShell>
-      <CloudStripNav />
+    <ModelShell secondaryNavigation={<CloudStripNav />}>
+
       <Hero />
       <Overview />
       <Plans />

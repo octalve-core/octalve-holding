@@ -8,7 +8,7 @@ import OneWhy from "./components/one-why";
 
 export default function OnePage() {
   return (
-    <ModelShell>
+    <ModelShell layout="immersive">
       <OneHero />
       {/* <OneOverview /> */}
       {/* <OneWhy /> */}

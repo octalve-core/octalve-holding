@@ -11,7 +11,7 @@ import ConsultCta from "./components/consult-cta";
 
 export default function ConsultPage() {
   return (
-    <ModelShell>
+    <ModelShell layout="immersive">
       <ConsultHero />
       <ConsultOverview />
       <ConsultSteps />

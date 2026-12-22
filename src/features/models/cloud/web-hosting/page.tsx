@@ -11,8 +11,8 @@ import HostingFaq from "./components/hosting-faq";
 
 export default function WebHostingPage() {
   return (
-    <ModelShell>
-      <CloudStripNav />
+    <ModelShell secondaryNavigation={<CloudStripNav />}>
+
       <Hero />
       {/* <Overview /> */}
       <Plans />

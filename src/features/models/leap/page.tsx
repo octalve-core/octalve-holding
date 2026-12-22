@@ -11,7 +11,7 @@ import LeapProofGallery from "./components/leap-proof-gallery";
 
 export default function LeapPage() {
   return (
-    <ModelShell>
+    <ModelShell layout="immersive">
       <LeapHero />
       <LeapOverview />
       <LeapWhy />

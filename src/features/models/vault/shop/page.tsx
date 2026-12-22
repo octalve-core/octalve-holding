@@ -14,8 +14,7 @@ export default function VaultShopPage() {
   const { addItem, hasItem, itemCount } = useVaultCart();
 
   return (
-    <ModelShell>
-      <VaultStripNav />
+    <ModelShell secondaryNavigation={<VaultStripNav />}>
 
       <section className="px-4 py-16 sm:px-6 md:py-20">
         <div className="mx-auto max-w-[1200px]">

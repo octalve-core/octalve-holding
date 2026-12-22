@@ -7,8 +7,8 @@ import SuiteSecondaryHeader from "@/components/suite/SuiteSecondaryHeader";
 
 export default function ImpactSuitePage() {
   return (
-    <ModelShell>
-      <SuiteSecondaryHeader />
+    <ModelShell secondaryNavigation={<SuiteSecondaryHeader />}>
+
       <ImpactHero />
       <ImpactTimeline />
       <ImpactCta />

@@ -3,8 +3,7 @@
 import { useMemo, useState } from "react";
 import type { StaticImageData } from "next/image";
 
-import Header from "@/components/layout/header";
-import Footer from "@/components/layout/footer";
+import SiteShell from "@/components/layout/site-shell";
 
 import nodeImage from "@/assets/portfolio/models/node.png";
 import consultImage from "@/assets/portfolio/models/consult.png";
@@ -196,25 +195,19 @@ export default function ModelsIndexPage() {
   }
 
   return (
-    <>
-      <Header />
+    <SiteShell layout="immersive" contentClassName="bg-[#F7F9FF]">
+      <ModelsHero
+        activeLetter={activeLetter}
+        onLetterChange={setActiveLetter}
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        resultCount={filteredItems.length}
+        totalCount={modelIndexItems.length}
+      />
 
-      <main className="bg-[#F7F9FF]">
-        <ModelsHero
-          activeLetter={activeLetter}
-          onLetterChange={setActiveLetter}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          resultCount={filteredItems.length}
-          totalCount={modelIndexItems.length}
-        />
+      <ModelsGrid items={filteredItems} onClearFilters={clearFilters} />
 
-        <ModelsGrid items={filteredItems} onClearFilters={clearFilters} />
-
-        <ModelsCta />
-      </main>
-
-      <Footer />
-    </>
+      <ModelsCta />
+    </SiteShell>
   );
 }

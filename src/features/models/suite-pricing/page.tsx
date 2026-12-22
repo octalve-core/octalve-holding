@@ -6,8 +6,8 @@ import SuiteSecondaryHeader from "@/components/suite/SuiteSecondaryHeader";
 
 export default function SuitePricingPage() {
   return (
-    <ModelShell>
-      <SuiteSecondaryHeader />
+    <ModelShell secondaryNavigation={<SuiteSecondaryHeader />}>
+
       <PricingHero />
       <PricingCalculator />
       <PricingCta />

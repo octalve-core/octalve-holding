@@ -209,3 +209,39 @@ button {
 .octalve-site-dialog::backdrop {
   background: transparent;
 }
+
+/* Public site layout: SSR fallback until the header measures its border box.
+   Both the overlay and safe hero inset consume the same live measurement. */
+:root {
+  --holding-header-fallback: 122px;
+}
+
+@media (max-width: 639px) {
+  :root { --holding-header-fallback: 144px; }
+}
+
+@media (max-width: 359px) {
+  :root { --holding-header-fallback: 164px; }
+}
+
+html:has([data-holding-header]) {
+  scroll-padding-block-start: var(--holding-header-height, var(--holding-header-fallback));
+}
+
+[data-holding-layout="immersive"] > main {
+  margin-block-start: calc(-1 * var(--holding-header-height, var(--holding-header-fallback)));
+}
+
+/* Apply to the background-bearing hero root; preserve its own design padding. */
+.holding-hero {
+  padding-block-start: var(--holding-hero-space, 0px);
+}
+
+[data-holding-layout="immersive"] > main .holding-hero {
+  padding-block-start: calc(var(--holding-header-height, var(--holding-header-fallback)) + var(--holding-hero-space, 0px));
+}
+
+.holding-hero-screen {
+  min-block-size: 100vh;
+  min-block-size: 100svh;
+}

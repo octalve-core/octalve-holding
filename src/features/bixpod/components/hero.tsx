@@ -51,7 +51,6 @@ import {
   ArrowRight,
   BriefcaseBusiness,
   Sparkles,
-  Target,
   Users,
 } from "lucide-react";
 
@@ -149,7 +148,7 @@ function SearchDevice() {
 
 export default function IAMimpactHero() {
   return (
-    <section className="relative isolate overflow-hidden bg-[#F3F4F6]">
+    <section className="holding-hero relative isolate overflow-hidden bg-[#F3F4F6]">
       <HeroPattern />
 
       <div className="relative z-10 mx-auto max-w-[1320px] px-4 pb-8 pt-8 sm:px-6 sm:pt-10 lg:px-8 lg:pt-14">

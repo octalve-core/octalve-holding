@@ -14,7 +14,7 @@ import LabPricingPackages from "./components/lab-package";
 
 export default function LabPage() {
   return (
-    <ModelShell>
+    <ModelShell layout="immersive">
       <LabHero />
       <LabOverview />
       <LabServicesStack />
