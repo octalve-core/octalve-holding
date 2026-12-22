@@ -29,6 +29,7 @@ $env:PLAYWRIGHT_MODULE = Join-Path $TestTools "node_modules\playwright"
 $env:BASE_URL = "http://localhost:3000"
 node tests/package-modal-regression.mjs
 node tests/overlay-regression.mjs
+node tests/smart-widget-regression.mjs
 ```
 
 The package suite checks both Lab and Leap at desktop, phone portrait
@@ -36,8 +37,9 @@ and phone landscape sizes: reachable close control, native dialog,
 scroll lock, keyboard focus, Escape, outside click, focus restoration,
 and closing after internal scrolling. The wider suite exercises the
 homepage and branding previews, Leap Traction, portfolio, Consult
-booking, contact booking, Suite booking, Vault product details, and
-Octalve Smart across the same viewport sizes. Booking embeds are
+booking, contact booking, Suite booking, and Vault product details across the same viewport sizes. Octalve Smart
+is now a non-modal panel and has its own widget regression suite; it
+must not lock page scrolling or enter the native modal top layer. Booking embeds are
 stubbed; these checks do not submit bookings. The dormant welcome popup
 can also be tested if re-enabled. These are Chromium browser checks;
 also review iOS Safari and the real booking embed before production

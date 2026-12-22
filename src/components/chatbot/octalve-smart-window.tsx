@@ -1,1384 +1,8 @@
-// "use client";
-
-// import { Fragment, useEffect, useMemo, useRef } from "react";
-// import {
-//   type ChatMessage,
-//   type SourceItem,
-//   useOctalveSmart,
-// } from "./octalve-smart-provider";
-
-// const UI_COLORS = {
-//   red: "#EF4444",
-//   blue: "#3B82F6",
-//   yellow: "#F59E0B",
-//   green: "#22C55E",
-//   pageBg: "#F8FAFC",
-//   white: "#FFFFFF",
-//   border: "#E5E7EB",
-//   chipBg: "#F3F4F6",
-//   darkButton: "#111827",
-// };
-
-// const CANONICAL_HEADINGS = [
-//   "What this usually means",
-//   "How Octalve can help",
-//   "What result to expect",
-//   "Recommended next step",
-// ] as const;
-
-// type ParsedSection = {
-//   heading: string | null;
-//   body: string;
-// };
-
-// function SendIcon() {
-//   return (
-//     <svg
-//       width="22"
-//       height="22"
-//       viewBox="0 0 24 24"
-//       fill="none"
-//       aria-hidden="true"
-//     >
-//       <path
-//         d="M12 5V19M12 5L6 11M12 5L18 11"
-//         stroke="currentColor"
-//         strokeWidth="1.9"
-//         strokeLinecap="round"
-//         strokeLinejoin="round"
-//       />
-//     </svg>
-//   );
-// }
-
-// function CloseIcon() {
-//   return (
-//     <svg
-//       width="24"
-//       height="24"
-//       viewBox="0 0 24 24"
-//       fill="none"
-//       aria-hidden="true"
-//     >
-//       <path
-//         d="M6 6L18 18M18 6L6 18"
-//         stroke="currentColor"
-//         strokeWidth="1.9"
-//         strokeLinecap="round"
-//       />
-//     </svg>
-//   );
-// }
-
-// function RefreshIcon() {
-//   return (
-//     <svg
-//       width="18"
-//       height="18"
-//       viewBox="0 0 24 24"
-//       fill="none"
-//       aria-hidden="true"
-//     >
-//       <path
-//         d="M20 11A8 8 0 1 0 18.3 16.3M20 11V5M20 11H14"
-//         stroke="currentColor"
-//         strokeWidth="1.8"
-//         strokeLinecap="round"
-//         strokeLinejoin="round"
-//       />
-//     </svg>
-//   );
-// }
-
-// function StopIcon() {
-//   return (
-//     <svg
-//       width="16"
-//       height="16"
-//       viewBox="0 0 24 24"
-//       fill="currentColor"
-//       aria-hidden="true"
-//     >
-//       <rect x="6" y="6" width="12" height="12" rx="2" />
-//     </svg>
-//   );
-// }
-
-// function normalizeHeading(block: string) {
-//   const cleaned = block
-//     .replace(/^\*\*/, "")
-//     .replace(/\*\*$/, "")
-//     .replace(/:$/, "")
-//     .trim();
-
-//   const canonical = CANONICAL_HEADINGS.find(
-//     (heading) => heading.toLowerCase() === cleaned.toLowerCase(),
-//   );
-
-//   return canonical ?? null;
-// }
-
-// function parseAssistantSections(content: string): ParsedSection[] {
-//   const blocks = content
-//     .split(/\n{2,}/)
-//     .map((block) => block.trim())
-//     .filter(Boolean);
-
-//   if (blocks.length === 0) {
-//     return [{ heading: null, body: content.trim() }];
-//   }
-
-//   const sections: ParsedSection[] = [];
-//   let current: ParsedSection = { heading: null, body: "" };
-
-//   function pushCurrent() {
-//     if (current.heading || current.body.trim()) {
-//       sections.push({
-//         heading: current.heading,
-//         body: current.body.trim(),
-//       });
-//     }
-//   }
-
-//   for (const block of blocks) {
-//     const heading = normalizeHeading(block);
-
-//     if (heading) {
-//       pushCurrent();
-//       current = { heading, body: "" };
-//       continue;
-//     }
-
-//     if (!current.body) {
-//       current.body = block;
-//     } else {
-//       current.body = `${current.body}\n\n${block}`;
-//     }
-//   }
-
-//   pushCurrent();
-
-//   return sections.length > 0
-//     ? sections
-//     : [{ heading: null, body: content.trim() }];
-// }
-
-// function toReadablePath(path: string) {
-//   if (!path || path === "/") return "Home";
-
-//   return path
-//     .replace(/^\/+/, "")
-//     .split("/")
-//     .filter(Boolean)
-//     .map((part) =>
-//       part
-//         .replace(/[-_]+/g, " ")
-//         .replace(/\b\w/g, (char) => char.toUpperCase()),
-//     )
-//     .join(" / ");
-// }
-
-// function sourceLabel(source: SourceItem) {
-//   const pageLabel = source.title?.trim() || toReadablePath(source.path);
-//   return `${source.site} — ${pageLabel}`;
-// }
-
-// function sanitizeHref(rawHref: string) {
-//   const base = "https://octalve.com";
-
-//   try {
-//     if (rawHref.startsWith("/")) {
-//       return rawHref;
-//     }
-
-//     const url = new URL(rawHref, base);
-
-//     if (!/^https?:$/i.test(url.protocol)) {
-//       return null;
-//     }
-
-//     if (!url.hostname.toLowerCase().includes("octalve")) {
-//       return null;
-//     }
-
-//     return url.toString();
-//   } catch {
-//     return null;
-//   }
-// }
-
-// function renderInlineMarkdown(text: string, keyPrefix: string) {
-//   const nodes: React.ReactNode[] = [];
-//   const regex = /(\[([^\]]+)\]\(([^)]+)\)|\*\*([^*]+)\*\*)/g;
-
-//   let lastIndex = 0;
-//   let match: RegExpExecArray | null = regex.exec(text);
-
-//   while (match) {
-//     if (match.index > lastIndex) {
-//       nodes.push(
-//         <span key={`${keyPrefix}-text-${lastIndex}`}>
-//           {text.slice(lastIndex, match.index)}
-//         </span>,
-//       );
-//     }
-
-//     if (match[2] && match[3]) {
-//       const label = match[2];
-//       const href = sanitizeHref(match[3]);
-
-//       if (href) {
-//         nodes.push(
-//           <a
-//             key={`${keyPrefix}-link-${match.index}`}
-//             href={href}
-//             className="font-medium text-blue-600 underline underline-offset-4 transition hover:text-blue-700"
-//           >
-//             {label}
-//           </a>,
-//         );
-//       } else {
-//         nodes.push(
-//           <span
-//             key={`${keyPrefix}-label-${match.index}`}
-//             className="font-medium"
-//           >
-//             {label}
-//           </span>,
-//         );
-//       }
-//     } else if (match[4]) {
-//       nodes.push(
-//         <strong
-//           key={`${keyPrefix}-strong-${match.index}`}
-//           className="font-semibold text-slate-950"
-//         >
-//           {match[4]}
-//         </strong>,
-//       );
-//     }
-
-//     lastIndex = regex.lastIndex;
-//     match = regex.exec(text);
-//   }
-
-//   if (lastIndex < text.length) {
-//     nodes.push(
-//       <span key={`${keyPrefix}-tail-${lastIndex}`}>
-//         {text.slice(lastIndex)}
-//       </span>,
-//     );
-//   }
-
-//   return nodes;
-// }
-
-// function renderParagraph(paragraph: string, key: string) {
-//   const lines = paragraph.split("\n");
-
-//   return (
-//     <p
-//       key={key}
-//       className="whitespace-pre-wrap text-[15px] leading-7 text-slate-800 sm:text-base sm:leading-8"
-//     >
-//       {lines.map((line, index) => (
-//         <Fragment key={`${key}-line-${index}`}>
-//           {renderInlineMarkdown(line, `${key}-inline-${index}`)}
-//           {index < lines.length - 1 ? <br /> : null}
-//         </Fragment>
-//       ))}
-//     </p>
-//   );
-// }
-
-// function renderBody(body: string) {
-//   const blocks = body
-//     .split(/\n{2,}/)
-//     .map((block) => block.trim())
-//     .filter(Boolean);
-
-//   return (
-//     <div className="space-y-4">
-//       {blocks.map((block, blockIndex) => {
-//         const lines = block
-//           .split("\n")
-//           .map((line) => line.trim())
-//           .filter(Boolean);
-
-//         const isBulletList =
-//           lines.length > 1 &&
-//           lines.every((line) => /^(-|•|\d+\.)\s+/.test(line));
-
-//         if (isBulletList) {
-//           return (
-//             <ul
-//               key={`list-${blockIndex}`}
-//               className="space-y-2 pl-5 text-[15px] leading-7 text-slate-800 sm:text-base"
-//             >
-//               {lines.map((line, lineIndex) => (
-//                 <li key={`li-${blockIndex}-${lineIndex}`}>
-//                   {renderInlineMarkdown(
-//                     line.replace(/^(-|•|\d+\.)\s+/, ""),
-//                     `li-${blockIndex}-${lineIndex}`,
-//                   )}
-//                 </li>
-//               ))}
-//             </ul>
-//           );
-//         }
-
-//         return renderParagraph(block, `paragraph-${blockIndex}`);
-//       })}
-//     </div>
-//   );
-// }
-
-// function AssistantBubble({ message }: { message: ChatMessage }) {
-//   const sections = useMemo(
-//     () => parseAssistantSections(message.content),
-//     [message.content],
-//   );
-
-//   return (
-//     <div
-//       className="max-w-[92%] rounded-[28px] rounded-tl-md px-6 py-5 text-slate-900"
-//       style={{ backgroundColor: UI_COLORS.chipBg }}
-//     >
-//       <div className="space-y-5">
-//         {sections.map((section, index) => (
-//           <div key={`${section.heading}-${index}`} className="space-y-3">
-//             {section.heading && (
-//               <p className="text-[16px] font-semibold text-slate-950 sm:text-[17px]">
-//                 {section.heading}
-//               </p>
-//             )}
-//             {renderBody(section.body)}
-//           </div>
-//         ))}
-//       </div>
-//     </div>
-//   );
-// }
-
-// function LoadingBubble({
-//   phase,
-// }: {
-//   phase: "retrieving" | "generating" | null;
-// }) {
-//   const label =
-//     phase === "retrieving"
-//       ? "Octalve Smart is checking Octalve websites and services…"
-//       : "Octalve Smart is writing your answer…";
-
-//   return (
-//     <div
-//       className="max-w-[92%] rounded-[28px] rounded-tl-md px-6 py-5 text-slate-900"
-//       style={{ backgroundColor: UI_COLORS.chipBg }}
-//     >
-//       <p className="text-[15px] leading-7 sm:text-base sm:leading-8">{label}</p>
-//     </div>
-//   );
-// }
-
-// export default function OctalveSmartWindow() {
-//   const {
-//     isOpen,
-//     closeChat,
-//     startNewChat,
-//     sendMessage,
-//     stopGenerating,
-//     chatInput,
-//     setChatInput,
-//     messages,
-//     suggestions,
-//     isLoading,
-//     mode,
-//     sources,
-//     cta,
-//     streamStatus,
-//   } = useOctalveSmart();
-
-//   const messagesEndRef = useRef<HTMLDivElement | null>(null);
-
-//   useEffect(() => {
-//     if (!isOpen) return;
-
-//     document.body.style.overflow = "hidden";
-
-//     const onEscape = (event: KeyboardEvent) => {
-//       if (event.key === "Escape") {
-//         closeChat();
-//       }
-//     };
-
-//     document.addEventListener("keydown", onEscape);
-
-//     return () => {
-//       document.body.style.overflow = "";
-//       document.removeEventListener("keydown", onEscape);
-//     };
-//   }, [isOpen, closeChat]);
-
-//   useEffect(() => {
-//     if (!isOpen) return;
-
-//     messagesEndRef.current?.scrollIntoView({
-//       behavior: "smooth",
-//       block: "end",
-//     });
-//   }, [isOpen, messages, isLoading, streamStatus, cta]);
-
-//   const modeLabel = useMemo(() => {
-//     if (mode === "website-first") return "Website-first";
-//     if (mode === "fallback-guided") return "Guided";
-//     return "Live";
-//   }, [mode]);
-
-//   function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
-//     if (event.key === "Enter" && !event.shiftKey) {
-//       event.preventDefault();
-//       void sendMessage();
-//     }
-//   }
-
-//   if (!isOpen) return null;
-
-//   return (
-//     <div
-//       className="fixed inset-0 z-[90] flex flex-col"
-//       style={{ backgroundColor: UI_COLORS.pageBg }}
-//       role="dialog"
-//       aria-modal="true"
-//       aria-label="Octalve Smart chat"
-//     >
-//       <div className="flex h-1 w-full flex-none">
-//         <div className="w-1/4" style={{ backgroundColor: UI_COLORS.red }} />
-//         <div className="w-1/4" style={{ backgroundColor: UI_COLORS.blue }} />
-//         <div className="w-1/4" style={{ backgroundColor: UI_COLORS.yellow }} />
-//         <div className="w-1/4" style={{ backgroundColor: UI_COLORS.green }} />
-//       </div>
-
-//       <div
-//         className="relative flex h-[72px] flex-none items-center justify-center border-b"
-//         style={{
-//           borderColor: UI_COLORS.border,
-//           backgroundColor: UI_COLORS.white,
-//         }}
-//       >
-//         <div className="flex items-center gap-3">
-//           <h2 className="text-xl font-semibold text-slate-900">
-//             Octalve Smart
-//           </h2>
-//           <span className="rounded-full bg-slate-900 px-3 py-1 text-xs text-white">
-//             {modeLabel}
-//           </span>
-//         </div>
-
-//         <div className="absolute left-4 flex items-center gap-2 sm:left-6">
-//           <button
-//             onClick={startNewChat}
-//             className="inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-900 transition hover:bg-slate-100"
-//             aria-label="Start new chat"
-//             title="Start new chat"
-//           >
-//             <RefreshIcon />
-//           </button>
-//         </div>
-
-//         <button
-//           onClick={closeChat}
-//           className="absolute right-4 inline-flex h-11 w-11 items-center justify-center rounded-full text-slate-900 transition hover:bg-slate-100 sm:right-6"
-//           aria-label="Close chat"
-//         >
-//           <CloseIcon />
-//         </button>
-//       </div>
-
-//       <div className="flex min-h-0 flex-1 flex-col">
-//         <div className="min-h-0 flex-1 overflow-y-auto">
-//           <div className="mx-auto max-w-[980px] px-4 py-6 sm:px-6 md:py-8">
-//             {sources.length > 0 && (
-//               <div className="mb-6 flex flex-wrap gap-2">
-//                 {sources.slice(0, 4).map((source) => (
-//                   <a
-//                     key={source.url}
-//                     href={source.url}
-//                     className="rounded-full border px-3 py-2 text-xs text-slate-700 transition hover:bg-slate-100"
-//                     style={{ borderColor: UI_COLORS.border }}
-//                     title={source.url}
-//                   >
-//                     {sourceLabel(source)}
-//                   </a>
-//                 ))}
-//               </div>
-//             )}
-
-//             <div className="space-y-6">
-//               {messages.map((message, index) => {
-//                 const isStreamingPlaceholder =
-//                   message.role === "assistant" &&
-//                   !message.content.trim() &&
-//                   isLoading &&
-//                   index === messages.length - 1;
-
-//                 return (
-//                   <div
-//                     key={message.id}
-//                     className={`flex ${
-//                       message.role === "user" ? "justify-end" : "justify-start"
-//                     }`}
-//                   >
-//                     {message.role === "user" ? (
-//                       <div
-//                         className="max-w-[80%] rounded-[24px] rounded-tr-md px-5 py-4 text-white"
-//                         style={{ backgroundColor: UI_COLORS.green }}
-//                       >
-//                         <p className="whitespace-pre-wrap text-[15px] leading-7 sm:text-base sm:leading-8">
-//                           {message.content}
-//                         </p>
-//                       </div>
-//                     ) : isStreamingPlaceholder ? (
-//                       <LoadingBubble phase={streamStatus} />
-//                     ) : (
-//                       <AssistantBubble message={message} />
-//                     )}
-//                   </div>
-//                 );
-//               })}
-
-//               {cta && !isLoading && (
-//                 <div className="flex justify-start">
-//                   <div className="max-w-[92%] rounded-[26px] border border-slate-200 bg-white px-5 py-5 shadow-sm">
-//                     <p className="text-sm font-semibold text-slate-950">
-//                       Recommended next action
-//                     </p>
-//                     <p className="mt-2 text-sm leading-6 text-slate-600">
-//                       {cta.description}
-//                     </p>
-//                     <a
-//                       href={cta.url}
-//                       className="mt-4 inline-flex items-center justify-center rounded-full bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
-//                     >
-//                       {cta.label}
-//                     </a>
-//                   </div>
-//                 </div>
-//               )}
-
-//               <div ref={messagesEndRef} />
-//             </div>
-//           </div>
-//         </div>
-
-//         <div
-//           className="flex-none border-t px-4 pb-5 pt-4 sm:px-6"
-//           style={{
-//             borderColor: UI_COLORS.border,
-//             backgroundColor: "rgba(248, 250, 252, 0.96)",
-//             backdropFilter: "blur(14px)",
-//           }}
-//         >
-//           <div className="mx-auto max-w-[980px]">
-//             <div className="mb-4 flex items-center justify-between gap-4">
-//               <div className="overflow-x-auto pb-1 hide-scrollbar">
-//                 <div className="flex w-max min-w-full gap-3">
-//                   {suggestions.map((prompt) => (
-//                     <button
-//                       key={prompt}
-//                       onClick={() => void sendMessage(prompt)}
-//                       disabled={isLoading}
-//                       className="whitespace-nowrap rounded-[16px] border px-4 py-3 text-sm text-slate-900 transition hover:bg-slate-50 disabled:opacity-60"
-//                       style={{
-//                         borderColor: UI_COLORS.border,
-//                         backgroundColor: UI_COLORS.chipBg,
-//                       }}
-//                     >
-//                       {prompt}
-//                     </button>
-//                   ))}
-//                 </div>
-//               </div>
-
-//               <p className="hidden text-xs text-slate-500 md:block">
-//                 {streamStatus === "retrieving"
-//                   ? "Reading Octalve websites…"
-//                   : streamStatus === "generating"
-//                     ? "Streaming live answer…"
-//                     : "Ask about websites, branding, cloud, systems, or AI automation."}
-//               </p>
-//             </div>
-
-//             <div
-//               className="rounded-[32px] border bg-white p-4 shadow-[0_10px_35px_rgba(15,23,42,0.05)] sm:p-5"
-//               style={{
-//                 borderColor: UI_COLORS.border,
-//                 backgroundColor: UI_COLORS.white,
-//               }}
-//             >
-//               <textarea
-//                 value={chatInput}
-//                 onChange={(event) => setChatInput(event.target.value)}
-//                 onKeyDown={handleKeyDown}
-//                 rows={3}
-//                 placeholder="Ask Octalve Smart about your website, brand, cloud setup, product, or business system..."
-//                 className="min-h-[96px] w-full resize-none border-none bg-transparent text-base leading-7 text-slate-900 outline-none placeholder:text-slate-400"
-//               />
-
-//               <div className="mt-4 flex items-center justify-between gap-4">
-//                 <p className="text-xs text-slate-500">Press Enter to send</p>
-
-//                 {isLoading ? (
-//                   <button
-//                     onClick={stopGenerating}
-//                     className="inline-flex items-center gap-2 rounded-full border px-4 py-3 text-sm font-medium text-slate-900 transition hover:bg-slate-50"
-//                     style={{ borderColor: UI_COLORS.border }}
-//                     aria-label="Stop generating"
-//                   >
-//                     <StopIcon />
-//                     Stop
-//                   </button>
-//                 ) : (
-//                   <button
-//                     onClick={() => void sendMessage()}
-//                     className="inline-flex h-12 w-12 items-center justify-center rounded-full text-white"
-//                     style={{ backgroundColor: UI_COLORS.darkButton }}
-//                     aria-label="Send chat message"
-//                   >
-//                     <SendIcon />
-//                   </button>
-//                 )}
-//               </div>
-//             </div>
-//           </div>
-//         </div>
-//       </div>
-//     </div>
-//   );
-// }
-
-// "use client";
-
-// import {
-//   Fragment,
-//   useEffect,
-//   useLayoutEffect,
-//   useMemo,
-//   useRef,
-//   type ReactNode,
-// } from "react";
-// import {
-//   type ChatMessage,
-//   type SourceItem,
-//   useOctalveSmart,
-// } from "./octalve-smart-provider";
-
-// const UI_COLORS = {
-//   red: "#EF4444",
-//   blue: "#3B82F6",
-//   yellow: "#F59E0B",
-//   green: "#22C55E",
-//   pageBg: "#F8FAFC",
-//   white: "#FFFFFF",
-//   border: "#E5E7EB",
-//   chipBg: "#F3F4F6",
-//   darkButton: "#111827",
-// };
-
-// const CANONICAL_HEADINGS = [
-//   "What this usually means",
-//   "How Octalve can help",
-//   "What result to expect",
-//   "Recommended next step",
-// ] as const;
-
-// type ParsedSection = {
-//   heading: string | null;
-//   body: string;
-// };
-
-// function SendIcon() {
-//   return (
-//     <svg
-//       width="22"
-//       height="22"
-//       viewBox="0 0 24 24"
-//       fill="none"
-//       aria-hidden="true"
-//     >
-//       <path
-//         d="M12 5V19M12 5L6 11M12 5L18 11"
-//         stroke="currentColor"
-//         strokeWidth="1.9"
-//         strokeLinecap="round"
-//         strokeLinejoin="round"
-//       />
-//     </svg>
-//   );
-// }
-
-// function CloseIcon() {
-//   return (
-//     <svg
-//       width="24"
-//       height="24"
-//       viewBox="0 0 24 24"
-//       fill="none"
-//       aria-hidden="true"
-//     >
-//       <path
-//         d="M6 6L18 18M18 6L6 18"
-//         stroke="currentColor"
-//         strokeWidth="1.9"
-//         strokeLinecap="round"
-//       />
-//     </svg>
-//   );
-// }
-
-// function RefreshIcon() {
-//   return (
-//     <svg
-//       width="18"
-//       height="18"
-//       viewBox="0 0 24 24"
-//       fill="none"
-//       aria-hidden="true"
-//     >
-//       <path
-//         d="M20 11A8 8 0 1 0 18.3 16.3M20 11V5M20 11H14"
-//         stroke="currentColor"
-//         strokeWidth="1.8"
-//         strokeLinecap="round"
-//         strokeLinejoin="round"
-//       />
-//     </svg>
-//   );
-// }
-
-// function StopIcon() {
-//   return (
-//     <svg
-//       width="16"
-//       height="16"
-//       viewBox="0 0 24 24"
-//       fill="currentColor"
-//       aria-hidden="true"
-//     >
-//       <rect x="6" y="6" width="12" height="12" rx="2" />
-//     </svg>
-//   );
-// }
-
-// function normalizeHeading(block: string) {
-//   const cleaned = block
-//     .replace(/^\*\*/, "")
-//     .replace(/\*\*$/, "")
-//     .replace(/:$/, "")
-//     .trim();
-
-//   const canonical = CANONICAL_HEADINGS.find(
-//     (heading) => heading.toLowerCase() === cleaned.toLowerCase(),
-//   );
-
-//   return canonical ?? null;
-// }
-
-// function parseAssistantSections(content: string): ParsedSection[] {
-//   const blocks = content
-//     .split(/\n{2,}/)
-//     .map((block) => block.trim())
-//     .filter(Boolean);
-
-//   if (blocks.length === 0) {
-//     return [{ heading: null, body: content.trim() }];
-//   }
-
-//   const sections: ParsedSection[] = [];
-//   let current: ParsedSection = { heading: null, body: "" };
-
-//   function pushCurrent() {
-//     if (current.heading || current.body.trim()) {
-//       sections.push({
-//         heading: current.heading,
-//         body: current.body.trim(),
-//       });
-//     }
-//   }
-
-//   for (const block of blocks) {
-//     const heading = normalizeHeading(block);
-
-//     if (heading) {
-//       pushCurrent();
-//       current = { heading, body: "" };
-//       continue;
-//     }
-
-//     if (!current.body) {
-//       current.body = block;
-//     } else {
-//       current.body = `${current.body}\n\n${block}`;
-//     }
-//   }
-
-//   pushCurrent();
-
-//   return sections.length > 0
-//     ? sections
-//     : [{ heading: null, body: content.trim() }];
-// }
-
-// function toReadablePath(path: string) {
-//   if (!path || path === "/") return "Home";
-
-//   return path
-//     .replace(/^\/+/, "")
-//     .split("/")
-//     .filter(Boolean)
-//     .map((part) =>
-//       part
-//         .replace(/[-_]+/g, " ")
-//         .replace(/\b\w/g, (char) => char.toUpperCase()),
-//     )
-//     .join(" / ");
-// }
-
-// function sourceLabel(source: SourceItem) {
-//   const pageLabel = source.title?.trim() || toReadablePath(source.path);
-//   return `${source.site} — ${pageLabel}`;
-// }
-
-// function sanitizeHref(rawHref: string) {
-//   const base = "https://octalve.com";
-
-//   try {
-//     if (rawHref.startsWith("/")) {
-//       return rawHref;
-//     }
-
-//     const url = new URL(rawHref, base);
-
-//     if (!/^https?:$/i.test(url.protocol)) {
-//       return null;
-//     }
-
-//     if (!url.hostname.toLowerCase().includes("octalve")) {
-//       return null;
-//     }
-
-//     return url.toString();
-//   } catch {
-//     return null;
-//   }
-// }
-
-// function renderInlineMarkdown(text: string, keyPrefix: string) {
-//   const nodes: ReactNode[] = [];
-//   const regex = /(\[([^\]]+)\]\(([^)]+)\)|\*\*([^*]+)\*\*)/g;
-
-//   let lastIndex = 0;
-//   let match: RegExpExecArray | null = regex.exec(text);
-
-//   while (match) {
-//     if (match.index > lastIndex) {
-//       nodes.push(
-//         <span key={`${keyPrefix}-text-${lastIndex}`}>
-//           {text.slice(lastIndex, match.index)}
-//         </span>,
-//       );
-//     }
-
-//     if (match[2] && match[3]) {
-//       const label = match[2];
-//       const href = sanitizeHref(match[3]);
-
-//       if (href) {
-//         nodes.push(
-//           <a
-//             key={`${keyPrefix}-link-${match.index}`}
-//             href={href}
-//             className="font-medium text-blue-600 underline underline-offset-4 transition hover:text-blue-700"
-//           >
-//             {label}
-//           </a>,
-//         );
-//       } else {
-//         nodes.push(
-//           <span
-//             key={`${keyPrefix}-label-${match.index}`}
-//             className="font-medium"
-//           >
-//             {label}
-//           </span>,
-//         );
-//       }
-//     } else if (match[4]) {
-//       nodes.push(
-//         <strong
-//           key={`${keyPrefix}-strong-${match.index}`}
-//           className="font-semibold text-slate-950"
-//         >
-//           {match[4]}
-//         </strong>,
-//       );
-//     }
-
-//     lastIndex = regex.lastIndex;
-//     match = regex.exec(text);
-//   }
-
-//   if (lastIndex < text.length) {
-//     nodes.push(
-//       <span key={`${keyPrefix}-tail-${lastIndex}`}>
-//         {text.slice(lastIndex)}
-//       </span>,
-//     );
-//   }
-
-//   return nodes;
-// }
-
-// function renderParagraph(paragraph: string, key: string) {
-//   const lines = paragraph.split("\n");
-
-//   return (
-//     <p
-//       key={key}
-//       className="whitespace-pre-wrap text-[15px] leading-7 text-slate-800 sm:text-base sm:leading-8"
-//     >
-//       {lines.map((line, index) => (
-//         <Fragment key={`${key}-line-${index}`}>
-//           {renderInlineMarkdown(line, `${key}-inline-${index}`)}
-//           {index < lines.length - 1 ? <br /> : null}
-//         </Fragment>
-//       ))}
-//     </p>
-//   );
-// }
-
-// function renderBody(body: string) {
-//   const blocks = body
-//     .split(/\n{2,}/)
-//     .map((block) => block.trim())
-//     .filter(Boolean);
-
-//   return (
-//     <div className="space-y-4">
-//       {blocks.map((block, blockIndex) => {
-//         const lines = block
-//           .split("\n")
-//           .map((line) => line.trim())
-//           .filter(Boolean);
-
-//         const isBulletList =
-//           lines.length > 1 &&
-//           lines.every((line) => /^(-|•|\d+\.)\s+/.test(line));
-
-//         if (isBulletList) {
-//           return (
-//             <ul
-//               key={`list-${blockIndex}`}
-//               className="space-y-2 pl-5 text-[15px] leading-7 text-slate-800 sm:text-base"
-//             >
-//               {lines.map((line, lineIndex) => (
-//                 <li key={`li-${blockIndex}-${lineIndex}`}>
-//                   {renderInlineMarkdown(
-//                     line.replace(/^(-|•|\d+\.)\s+/, ""),
-//                     `li-${blockIndex}-${lineIndex}`,
-//                   )}
-//                 </li>
-//               ))}
-//             </ul>
-//           );
-//         }
-
-//         return renderParagraph(block, `paragraph-${blockIndex}`);
-//       })}
-//     </div>
-//   );
-// }
-
-// function AssistantBubble({ message }: { message: ChatMessage }) {
-//   const sections = useMemo(
-//     () => parseAssistantSections(message.content),
-//     [message.content],
-//   );
-
-//   return (
-//     <div
-//       className="max-w-[92%] rounded-[24px] rounded-tl-md px-5 py-4 text-slate-900 sm:rounded-[28px] sm:px-6 sm:py-5"
-//       style={{ backgroundColor: UI_COLORS.chipBg }}
-//     >
-//       <div className="space-y-5">
-//         {sections.map((section, index) => (
-//           <div key={`${section.heading}-${index}`} className="space-y-3">
-//             {section.heading && (
-//               <p className="text-[16px] font-semibold text-slate-950 sm:text-[17px]">
-//                 {section.heading}
-//               </p>
-//             )}
-//             {renderBody(section.body)}
-//           </div>
-//         ))}
-//       </div>
-//     </div>
-//   );
-// }
-
-// function LoadingBubble({
-//   phase,
-// }: {
-//   phase: "retrieving" | "generating" | null;
-// }) {
-//   const label =
-//     phase === "retrieving"
-//       ? "Octalve Smart is checking Octalve websites and services…"
-//       : "Octalve Smart is writing your answer…";
-
-//   return (
-//     <div
-//       className="max-w-[92%] rounded-[24px] rounded-tl-md px-5 py-4 text-slate-900 sm:rounded-[28px] sm:px-6 sm:py-5"
-//       style={{ backgroundColor: UI_COLORS.chipBg }}
-//     >
-//       <p className="text-[15px] leading-7 sm:text-base sm:leading-8">{label}</p>
-//     </div>
-//   );
-// }
-
-// export default function OctalveSmartWindow() {
-//   const {
-//     isOpen,
-//     closeChat,
-//     startNewChat,
-//     sendMessage,
-//     stopGenerating,
-//     chatInput,
-//     setChatInput,
-//     messages,
-//     suggestions,
-//     isLoading,
-//     mode,
-//     sources,
-//     cta,
-//     streamStatus,
-//   } = useOctalveSmart();
-
-//   const messagesEndRef = useRef<HTMLDivElement | null>(null);
-//   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-
-//   const hasUserStartedConversation = useMemo(
-//     () => messages.some((message) => message.role === "user"),
-//     [messages],
-//   );
-
-//   const isLargeComposerState = !hasUserStartedConversation;
-//   const hasTypedSomething = chatInput.trim().length > 0;
-//   const showFloatingSuggestions =
-//     !isLoading && hasTypedSomething && suggestions.length > 0;
-
-//   useEffect(() => {
-//     if (!isOpen) return;
-
-//     document.body.style.overflow = "hidden";
-
-//     const onEscape = (event: KeyboardEvent) => {
-//       if (event.key === "Escape") {
-//         closeChat();
-//       }
-//     };
-
-//     document.addEventListener("keydown", onEscape);
-
-//     return () => {
-//       document.body.style.overflow = "";
-//       document.removeEventListener("keydown", onEscape);
-//     };
-//   }, [isOpen, closeChat]);
-
-//   useEffect(() => {
-//     if (!isOpen) return;
-
-//     messagesEndRef.current?.scrollIntoView({
-//       behavior: "smooth",
-//       block: "end",
-//     });
-//   }, [isOpen, messages, isLoading, streamStatus, cta, showFloatingSuggestions]);
-
-//   useLayoutEffect(() => {
-//     const textarea = textareaRef.current;
-//     if (!textarea || !isOpen) return;
-
-//     const minHeight = 30;
-//     const maxHeight = isLargeComposerState ? 200 : 180;
-
-//     textarea.style.height = "0px";
-
-//     const nextHeight = Math.min(
-//       Math.max(textarea.scrollHeight, minHeight),
-//       maxHeight,
-//     );
-
-//     textarea.style.height = `${nextHeight}px`;
-//     textarea.style.overflowY =
-//       textarea.scrollHeight > maxHeight ? "auto" : "hidden";
-//   }, [chatInput, isLargeComposerState, isOpen]);
-
-//   const modeLabel = useMemo(() => {
-//     if (mode === "website-first") return "Website-first";
-//     if (mode === "fallback-guided") return "Guided";
-//     return "Live";
-//   }, [mode]);
-
-//   function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
-//     if (event.key === "Enter" && !event.shiftKey) {
-//       event.preventDefault();
-//       void sendMessage();
-//     }
-//   }
-
-//   if (!isOpen) return null;
-
-//   return (
-//     <div
-//       className="fixed inset-0 z-[90] flex flex-col"
-//       style={{ backgroundColor: UI_COLORS.pageBg }}
-//       role="dialog"
-//       aria-modal="true"
-//       aria-label="Octalve Smart chat"
-//     >
-//       <div className="flex h-1 w-full flex-none">
-//         <div className="w-1/4" style={{ backgroundColor: UI_COLORS.red }} />
-//         <div className="w-1/4" style={{ backgroundColor: UI_COLORS.blue }} />
-//         <div className="w-1/4" style={{ backgroundColor: UI_COLORS.yellow }} />
-//         <div className="w-1/4" style={{ backgroundColor: UI_COLORS.green }} />
-//       </div>
-
-//       <div
-//         className="relative flex h-[72px] flex-none items-center justify-center border-b"
-//         style={{
-//           borderColor: UI_COLORS.border,
-//           backgroundColor: UI_COLORS.white,
-//         }}
-//       >
-//         <div className="flex items-center gap-3">
-//           <h2 className="text-xl font-semibold text-slate-900">
-//             Octalve Smart
-//           </h2>
-//           <span className="rounded-full bg-slate-900 px-3 py-1 text-xs text-white">
-//             {modeLabel}
-//           </span>
-//         </div>
-
-//         <div className="absolute left-4 flex items-center gap-2 sm:left-6">
-//           <button
-//             onClick={startNewChat}
-//             className="inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-900 transition hover:bg-slate-100"
-//             aria-label="Start new chat"
-//             title="Start new chat"
-//           >
-//             <RefreshIcon />
-//           </button>
-//         </div>
-
-//         <button
-//           onClick={closeChat}
-//           className="absolute right-4 inline-flex h-11 w-11 items-center justify-center rounded-full text-slate-900 transition hover:bg-slate-100 sm:right-6"
-//           aria-label="Close chat"
-//         >
-//           <CloseIcon />
-//         </button>
-//       </div>
-
-//       <div className="flex min-h-0 flex-1 flex-col">
-//         <div className="min-h-0 flex-1 overflow-y-auto">
-//           <div className="mx-auto max-w-[980px] px-4 py-5 sm:px-6 md:py-8">
-//             {sources.length > 0 && (
-//               <div className="mb-5 flex flex-wrap gap-2 sm:mb-6">
-//                 {sources.slice(0, 4).map((source) => (
-//                   <a
-//                     key={source.url}
-//                     href={source.url}
-//                     className="rounded-full border px-3 py-2 text-xs text-slate-700 transition hover:bg-slate-100"
-//                     style={{ borderColor: UI_COLORS.border }}
-//                     title={source.url}
-//                   >
-//                     {sourceLabel(source)}
-//                   </a>
-//                 ))}
-//               </div>
-//             )}
-
-//             <div className="space-y-4 sm:space-y-6">
-//               {messages.map((message, index) => {
-//                 const isStreamingPlaceholder =
-//                   message.role === "assistant" &&
-//                   !message.content.trim() &&
-//                   isLoading &&
-//                   index === messages.length - 1;
-
-//                 return (
-//                   <div
-//                     key={message.id}
-//                     className={`flex ${
-//                       message.role === "user" ? "justify-end" : "justify-start"
-//                     }`}
-//                   >
-//                     {message.role === "user" ? (
-//                       <div
-//                         className="max-w-[84%] rounded-[20px] rounded-tr-md px-4 py-3.5 text-white sm:max-w-[80%] sm:rounded-[24px] sm:px-5 sm:py-4"
-//                         style={{ backgroundColor: UI_COLORS.green }}
-//                       >
-//                         <p className="whitespace-pre-wrap text-[15px] leading-7 sm:text-base sm:leading-8">
-//                           {message.content}
-//                         </p>
-//                       </div>
-//                     ) : isStreamingPlaceholder ? (
-//                       <LoadingBubble phase={streamStatus} />
-//                     ) : (
-//                       <AssistantBubble message={message} />
-//                     )}
-//                   </div>
-//                 );
-//               })}
-
-//               {cta && !isLoading && (
-//                 <div className="flex justify-start">
-//                   <div className="max-w-[92%] rounded-[22px] border border-slate-200 bg-white px-4 py-4 shadow-sm sm:rounded-[26px] sm:px-5 sm:py-5">
-//                     <p className="text-sm font-semibold text-slate-950">
-//                       Recommended next action
-//                     </p>
-//                     <p className="mt-2 text-sm leading-6 text-slate-600">
-//                       {cta.description}
-//                     </p>
-//                     <a
-//                       href={cta.url}
-//                       className="mt-4 inline-flex items-center justify-center rounded-full bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
-//                     >
-//                       {cta.label}
-//                     </a>
-//                   </div>
-//                 </div>
-//               )}
-
-//               {/* {showFloatingSuggestions && (
-//                 <div className="sticky bottom-3 z-10 pt-2 sm:bottom-4 sm:pt-3">
-//                   <div className="overflow-x-auto pb-1 hide-scrollbar">
-//                     <div className="mx-auto flex w-max min-w-full justify-start gap-2 rounded-[18px] border border-slate-200 bg-white/95 p-2 shadow-[0_14px_40px_rgba(15,23,42,0.10)] backdrop-blur sm:gap-2.5 sm:rounded-[20px] sm:p-2.5">
-//                       {suggestions.map((prompt) => (
-//                         <button
-//                           key={prompt}
-//                           onClick={() => void sendMessage(prompt)}
-//                           disabled={isLoading}
-//                           className="shrink-0 whitespace-nowrap rounded-full border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-900 transition hover:bg-slate-100 disabled:opacity-60 sm:px-3.5 sm:text-sm"
-//                         >
-//                           {prompt}
-//                         </button>
-//                       ))}
-//                     </div>
-//                   </div>
-//                 </div>
-//               )} */}
-
-//               {showFloatingSuggestions && (
-//                 <div className="sticky bottom-3 z-10 pt-2 sm:bottom-4 sm:pt-3">
-//                   <div className="overflow-x-auto pb-1 hide-scrollbar">
-//                     <div className="flex w-max min-w-full gap-2 sm:gap-2.5">
-//                       {suggestions.map((prompt) => (
-//                         <button
-//                           key={prompt}
-//                           onClick={() => void sendMessage(prompt)}
-//                           disabled={isLoading}
-//                           className="shrink-0 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900 shadow-sm transition hover:bg-slate-50 disabled:opacity-60 sm:px-3.5 sm:text-sm"
-//                         >
-//                           {prompt}
-//                         </button>
-//                       ))}
-//                     </div>
-//                   </div>
-//                 </div>
-//               )}
-
-//               <div ref={messagesEndRef} />
-//             </div>
-//           </div>
-//         </div>
-
-//         <div
-//           className="flex-none border-t px-3 pt-3 sm:px-6 sm:pt-4"
-//           style={{
-//             borderColor: UI_COLORS.border,
-//             backgroundColor: "rgba(248, 250, 252, 0.96)",
-//             backdropFilter: "blur(14px)",
-//             paddingBottom: "calc(12px + env(safe-area-inset-bottom))",
-//           }}
-//         >
-//           <div className="mx-auto max-w-[980px]">
-//             <div
-//               className={`overflow-hidden border bg-white shadow-[0_10px_35px_rgba(15,23,42,0.05)] transition-all duration-200 ${
-//                 isLargeComposerState
-//                   ? "rounded-[26px] p-4 sm:rounded-[32px] sm:p-5"
-//                   : "rounded-[22px] p-4 sm:rounded-[28px] sm:p-4"
-//               }`}
-//               style={{
-//                 borderColor: UI_COLORS.border,
-//                 backgroundColor: UI_COLORS.white,
-//               }}
-//             >
-//               <textarea
-//                 ref={textareaRef}
-//                 value={chatInput}
-//                 onChange={(event) => setChatInput(event.target.value)}
-//                 onKeyDown={handleKeyDown}
-//                 rows={1}
-//                 placeholder={
-//                   isLargeComposerState
-//                     ? "Ask Octalve Smart about your website, brand, cloud setup, product, or business system..."
-//                     : "Reply or ask a follow-up..."
-//                 }
-//                 className="w-full resize-none border-none bg-transparent px-1 py-1 text-[15px] leading-6 text-slate-900 outline-none placeholder:text-slate-400 sm:text-base sm:leading-7"
-//               />
-
-//               <div className="mt-3 flex items-end justify-between gap-3 px-1">
-//                 <p className="text-[11px] text-slate-500 sm:text-xs">
-//                   Press Enter to send
-//                 </p>
-
-//                 {isLoading ? (
-//                   <button
-//                     onClick={stopGenerating}
-//                     className="inline-flex h-10 items-center gap-2 rounded-full border px-3.5 text-sm font-medium text-slate-900 transition hover:bg-slate-50 sm:h-11 sm:px-4"
-//                     style={{ borderColor: UI_COLORS.border }}
-//                     aria-label="Stop generating"
-//                   >
-//                     <StopIcon />
-//                     <span className="hidden sm:inline">Stop</span>
-//                   </button>
-//                 ) : (
-//                   <button
-//                     onClick={() => void sendMessage()}
-//                     className="inline-flex h-10 w-10 items-center justify-center rounded-full text-white transition active:scale-[0.98] sm:h-11 sm:w-11"
-//                     style={{ backgroundColor: UI_COLORS.darkButton }}
-//                     aria-label="Send chat message"
-//                   >
-//                     <SendIcon />
-//                   </button>
-//                 )}
-//               </div>
-//             </div>
-
-//             <p className="mt-3 text-center text-[11px] leading-5 text-slate-500 sm:text-xs">
-//               Ask about websites, branding, cloud, systems, or AI automation.
-//             </p>
-//           </div>
-//         </div>
-//       </div>
-//     </div>
-//   );
-// }
-
 "use client";
 
-import SiteDialog from "@/components/ui/site-dialog";
+import { createPortal } from "react-dom";
+import { usePathname, useRouter } from "next/navigation";
+import { Minus, Maximize2, Minimize2, Headset, RotateCcw } from "lucide-react";
 
 import {
   Fragment,
@@ -1389,7 +13,6 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { useRouter } from "next/navigation";
 import {
   type ChatMessage,
   type SourceItem,
@@ -1397,17 +20,16 @@ import {
 } from "./octalve-smart-provider";
 
 const UI_COLORS = {
-  red: "#EF4444",
-  blue: "#3B82F6",
-  yellow: "#F59E0B",
-  green: "#22C55E",
-  pageBg: "#F8FAFC",
-  white: "#FFFFFF",
-  border: "#E5E7EB",
-  chipBg: "#F3F4F6",
-  darkButton: "#111827",
+  blue: "#0064E0",
+  pageBg: "#0B0D10",
+  panel: "#11151B",
+  response: "#22262D",
+  text: "#F4F7FB",
+  muted: "#AEB7C3",
+  border: "#2B323C",
 };
-
+const CONTROL =
+  "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-[#D1D8E2] hover:bg-[#292F38] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#80B8FF]";
 const CANONICAL_HEADINGS = [
   "What this usually means",
   "How Octalve can help",
@@ -1435,45 +57,6 @@ function SendIcon() {
         d="M12 5V19M12 5L6 11M12 5L18 11"
         stroke="currentColor"
         strokeWidth="1.9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function CloseIcon() {
-  return (
-    <svg
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M6 6L18 18M18 6L6 18"
-        stroke="currentColor"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function RefreshIcon() {
-  return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-    >
-      <path
-        d="M20 11A8 8 0 1 0 18.3 16.3M20 11V5M20 11H14"
-        stroke="currentColor"
-        strokeWidth="1.8"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
@@ -1655,23 +238,20 @@ function sourceLabel(source: SourceItem) {
 }
 
 function sanitizeHref(rawHref: string) {
-  const base = "https://octalve.com";
-
+  const value = rawHref.trim();
+  if (!value || value.includes("\\") || value.startsWith("//")) return null;
   try {
-    if (rawHref.startsWith("/")) {
-      return rawHref;
-    }
-
-    const url = new URL(rawHref, base);
-
-    if (!/^https?:$/i.test(url.protocol)) {
+    const url = new URL(value, "https://octalve.com");
+    if (url.protocol !== "https:" || url.username || url.password || url.port)
       return null;
-    }
-
-    if (!url.hostname.toLowerCase().includes("octalve")) {
+    const host = url.hostname.toLowerCase();
+    if (
+      !["octalve.com", "octalve.cloud"].some(
+        (domain) => host === domain || host.endsWith("." + domain),
+      )
+    )
       return null;
-    }
-
+    if (value.startsWith("/")) return url.pathname + url.search + url.hash;
     return url.toString();
   } catch {
     return null;
@@ -1926,7 +506,8 @@ function renderInlineMarkdown(
               event.preventDefault();
               onNavigate(href);
             }}
-            className="font-medium text-blue-600 underline underline-offset-4 transition hover:text-blue-700"
+            className="font-medium underline-offset-4 transition"
+            style={{ color: "#80B8FF", textDecoration: "underline" }}
           >
             {label}
           </a>,
@@ -1945,7 +526,7 @@ function renderInlineMarkdown(
       nodes.push(
         <strong
           key={`${keyPrefix}-strong-${match.index}`}
-          className="font-semibold text-slate-950"
+          className="font-semibold text-[#F4F7FB]"
         >
           {match[4]}
         </strong>,
@@ -1977,7 +558,7 @@ function renderParagraph(
   return (
     <p
       key={key}
-      className="whitespace-pre-wrap break-words text-[15px] leading-7 text-slate-800 [overflow-wrap:anywhere] sm:text-base sm:leading-8"
+      className="whitespace-pre-wrap break-words text-sm leading-6 text-[#F4F7FB] [overflow-wrap:anywhere] "
     >
       {lines.map((line, index) => (
         <Fragment key={`${key}-line-${index}`}>
@@ -1996,7 +577,7 @@ function renderBody(body: string, onNavigate?: NavigateHandler) {
     .filter(Boolean);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       {blocks.map((block, blockIndex) => {
         const lines = block
           .split("\n")
@@ -2011,7 +592,7 @@ function renderBody(body: string, onNavigate?: NavigateHandler) {
           return (
             <ul
               key={`list-${blockIndex}`}
-              className="space-y-2 break-words pl-5 text-[15px] leading-7 text-slate-800 [overflow-wrap:anywhere] sm:text-base"
+              className="list-disc space-y-1 break-words pl-5 text-sm leading-6 text-[#F4F7FB] [overflow-wrap:anywhere] sm:text-base"
             >
               {lines.map((line, lineIndex) => (
                 <li key={`li-${blockIndex}-${lineIndex}`}>
@@ -2135,7 +716,7 @@ function MessageActions({
       <button
         type="button"
         onClick={() => void handleCopy()}
-        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 sm:h-10 sm:w-10"
+        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#AEB7C3] transition hover:bg-[#292F38] focus-visible:outline-2 focus-visible:outline-[#80B8FF]"
         aria-label="Copy message"
         title="Copy message"
       >
@@ -2146,7 +727,7 @@ function MessageActions({
         <button
           type="button"
           onClick={() => void handleShare()}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 sm:h-10 sm:w-10"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#AEB7C3] transition hover:bg-[#292F38] focus-visible:outline-2 focus-visible:outline-[#80B8FF]"
           aria-label="Share response"
           title="Share response"
         >
@@ -2158,7 +739,7 @@ function MessageActions({
         <button
           type="button"
           onClick={handleDownloadPdf}
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 sm:h-10 sm:w-10"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-[#AEB7C3] transition hover:bg-[#292F38] focus-visible:outline-2 focus-visible:outline-[#80B8FF]"
           aria-label="Download response as PDF"
           title="Download response as PDF"
         >
@@ -2168,11 +749,11 @@ function MessageActions({
 
       <span
         aria-live="polite"
-        className={`min-h-[20px] text-[11px] font-medium text-slate-500 transition-opacity duration-200 sm:text-xs ${
+        className={`min-h-[20px] text-[11px] font-medium text-[#AEB7C3] transition-opacity duration-200 sm:text-xs ${
           notice ? "opacity-100" : "opacity-0"
         }`}
       >
-        {notice || "Status"}
+        {notice}
       </span>
     </div>
   );
@@ -2181,430 +762,477 @@ function MessageActions({
 function AssistantBubble({
   message,
   onNavigate,
+  canRetry,
+  retry,
 }: {
   message: ChatMessage;
   onNavigate: NavigateHandler;
+  canRetry: boolean;
+  retry: () => void;
 }) {
   const sections = useMemo(
     () => parseAssistantSections(message.content),
     [message.content],
   );
-
+  const interrupted =
+    message.state && ["partial", "error", "stopped"].includes(message.state);
   return (
-    <div className="min-w-0 max-w-[92%]">
-      <div
-        className="overflow-hidden rounded-[24px] rounded-tl-md px-5 py-4 text-slate-900 sm:rounded-[28px] sm:px-6 sm:py-5"
-        style={{ backgroundColor: UI_COLORS.chipBg }}
-      >
-        <div className="space-y-5 break-words [overflow-wrap:anywhere]">
-          {sections.map((section, index) => (
-            <div key={`${section.heading}-${index}`} className="space-y-3">
-              {section.heading && (
-                <p className="text-[16px] font-semibold text-slate-950 sm:text-[17px]">
-                  {section.heading}
-                </p>
-              )}
-              {renderBody(section.body, onNavigate)}
-            </div>
-          ))}
+    <div className="min-w-0 max-w-[94%]">
+      {message.content && (
+        <div
+          className="rounded-2xl rounded-tl-sm px-3.5 py-3"
+          style={{ backgroundColor: UI_COLORS.response }}
+        >
+          <div className="space-y-3 break-words [overflow-wrap:anywhere]">
+            {sections.map((section, index) => (
+              <div key={index} className="space-y-2">
+                {section.heading && (
+                  <p className="text-sm font-semibold text-[#F4F7FB]">
+                    {section.heading}
+                  </p>
+                )}
+                {renderBody(section.body, onNavigate)}
+              </div>
+            ))}
+          </div>
         </div>
-      </div>
-
-      <MessageActions
-        content={message.content}
-        align="left"
-        allowShare
-        allowDownload
-        pdfFilePrefix="octalve-smart-response"
-      />
+      )}
+      {interrupted && (
+        <div
+          className="mt-2 rounded-lg border border-[#584B33] bg-[#241F19] px-3 py-2 text-xs leading-5 text-[#FAD99C]"
+          role="status"
+        >
+          {message.state === "stopped"
+            ? "Response stopped."
+            : message.content
+              ? "Response interrupted. The text above is incomplete."
+              : "Octalve Smart couldn't finish the response."}
+          {canRetry && (
+            <button
+              type="button"
+              onClick={retry}
+              className="mt-1 flex items-center gap-1.5 rounded text-sm font-semibold text-[#80B8FF] hover:underline focus-visible:outline-2"
+            >
+              <RotateCcw size={14} /> Retry response
+            </button>
+          )}
+        </div>
+      )}
+      {message.state === "complete" &&
+        message.sources &&
+        message.sources.some((s) => sanitizeHref(s.url)) && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <p className="w-full text-[11px] text-[#AEB7C3]">Related sources</p>
+            {message.sources
+              .filter((s) => sanitizeHref(s.url))
+              .map((source, index) => (
+                <button
+                  key={index}
+                  type="button"
+                  onClick={() => onNavigate(source.url)}
+                  title={source.url}
+                  className="max-w-full truncate rounded-lg border border-[#343C48] px-2.5 py-1.5 text-left text-xs text-[#AEB7C3] hover:text-white focus-visible:outline-2"
+                >
+                  {sourceLabel(source)}
+                </button>
+              ))}
+          </div>
+        )}
+      {message.state === "complete" &&
+        message.cta &&
+        sanitizeHref(message.cta.url) && (
+          <div className="mt-2 rounded-xl border border-[#343C48] bg-[#11151B] p-3">
+            <p className="text-xs leading-5 text-[#D1D8E2]">
+              {message.cta.description}
+            </p>
+            <button
+              type="button"
+              onClick={() => onNavigate(message.cta!.url)}
+              className="mt-2 rounded-lg bg-[#0064E0] px-3 py-2 text-xs font-semibold text-white hover:bg-[#0759BD] focus-visible:outline-2"
+            >
+              {message.cta.label}
+            </button>
+          </div>
+        )}
+      {!!message.content &&
+        message.id !== 1 &&
+        message.state !== "streaming" && (
+          <MessageActions
+            content={message.content}
+            align="left"
+            allowShare
+            allowDownload
+          />
+        )}
     </div>
   );
 }
 
 function UserBubble({ message }: { message: ChatMessage }) {
   return (
-    <div className="min-w-0 max-w-[84%] sm:max-w-[80%]">
+    <div className="min-w-0 max-w-[88%]">
       <div
-        className="overflow-hidden rounded-[20px] rounded-tr-md px-4 py-3.5 text-white sm:rounded-[24px] sm:px-5 sm:py-4"
-        style={{ backgroundColor: UI_COLORS.green }}
+        className="rounded-2xl rounded-tr-sm px-3.5 py-3 text-white"
+        style={{ backgroundColor: UI_COLORS.blue }}
       >
-        <p className="whitespace-pre-wrap break-words text-[15px] leading-7 [overflow-wrap:anywhere] sm:text-base sm:leading-8">
+        <p className="whitespace-pre-wrap break-words text-sm leading-6 [overflow-wrap:anywhere]">
           {message.content}
         </p>
       </div>
-
-      <MessageActions
-        content={message.content}
-        align="right"
-        pdfFilePrefix="octalve-smart-message"
-      />
-    </div>
-  );
-}
-
-function LoadingBubble({
-  phase,
-}: {
-  phase: "retrieving" | "generating" | null;
-}) {
-  const label =
-    phase === "retrieving"
-      ? "Octalve Smart is checking Octalve websites and services…"
-      : "Octalve Smart is writing your answer…";
-
-  return (
-    <div
-      className="max-w-[92%] rounded-[24px] rounded-tl-md px-5 py-4 text-slate-900 sm:rounded-[28px] sm:px-6 sm:py-5"
-      style={{ backgroundColor: UI_COLORS.chipBg }}
-    >
-      <p className="text-[15px] leading-7 sm:text-base sm:leading-8">{label}</p>
+      <MessageActions content={message.content} align="right" />
     </div>
   );
 }
 
 export default function OctalveSmartWindow() {
   const router = useRouter();
-
+  const pathname = usePathname();
   const {
     isOpen,
     closeChat,
     startNewChat,
     sendMessage,
+    retryLast,
     stopGenerating,
     chatInput,
     setChatInput,
     messages,
     suggestions,
     isLoading,
-    mode,
-    sources,
-    cta,
     streamStatus,
   } = useOctalveSmart();
+  const panelRef = useRef<HTMLElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const stickToBottom = useRef(true);
+  const [expanded, setExpanded] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [viewport, setViewport] = useState<{
+    height: number;
+    bottom: number;
+  } | null>(null);
+  const hasUser = messages.some((m) => m.role === "user");
 
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
-  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const [isMobileComposer, setIsMobileComposer] = useState(false);
-
-  const hasUserStartedConversation = useMemo(
-    () => messages.some((message) => message.role === "user"),
-    [messages],
-  );
-
-  const isLargeComposerState = !hasUserStartedConversation;
-  const hasTypedSomething = chatInput.trim().length > 0;
-  const showFloatingSuggestions =
-    !isLoading && hasTypedSomething && suggestions.length > 0;
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia(
-      "(max-width: 767px), (pointer: coarse)",
-    );
-
-    const updateDeviceState = () => {
-      setIsMobileComposer(mediaQuery.matches);
+  // A non-modal panel: focus the minimise control, not the input (avoid opening the mobile keyboard).
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    const trigger = document.activeElement;
+    const panel = panelRef.current;
+    closeRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (
+        trigger instanceof HTMLElement &&
+        trigger.isConnected &&
+        (document.activeElement === document.body ||
+          panel?.contains(document.activeElement))
+      ) {
+        trigger.focus({ preventScroll: true });
+      }
     };
-
-    updateDeviceState();
-
-    if (typeof mediaQuery.addEventListener === "function") {
-      mediaQuery.addEventListener("change", updateDeviceState);
-      return () => mediaQuery.removeEventListener("change", updateDeviceState);
-    }
-
-    mediaQuery.addListener(updateDeviceState);
-    return () => mediaQuery.removeListener(updateDeviceState);
-  }, []);
-
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
-
-    messagesEndRef.current?.scrollIntoView({
-      behavior: "smooth",
-      block: "end",
-    });
-  }, [isOpen, messages, isLoading, streamStatus, cta, showFloatingSuggestions]);
+    const visual = window.visualViewport;
+    if (!visual) return;
+    const update = () =>
+      setViewport({
+        height: visual.height,
+        bottom: Math.max(
+          0,
+          window.innerHeight - visual.height - visual.offsetTop,
+        ),
+      });
+    update();
+    visual.addEventListener("resize", update);
+    visual.addEventListener("scroll", update);
+    window.addEventListener("resize", update);
+    return () => {
+      visual.removeEventListener("resize", update);
+      visual.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [isOpen]);
 
   useLayoutEffect(() => {
-    const textarea = textareaRef.current;
-    if (!textarea || !isOpen) return;
+    if (!isOpen || !scrollRef.current || !stickToBottom.current) return;
+    scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+  }, [isOpen, messages, streamStatus, isLoading, expanded, viewport, pathname]);
 
-    const minHeight = 30;
-    const maxHeight = isLargeComposerState ? 200 : 180;
-
-    textarea.style.height = "0px";
-
-    const nextHeight = Math.min(
-      Math.max(textarea.scrollHeight, minHeight),
-      maxHeight,
-    );
-
-    textarea.style.height = `${nextHeight}px`;
-    textarea.style.overflowY =
-      textarea.scrollHeight > maxHeight ? "auto" : "hidden";
-  }, [chatInput, isLargeComposerState, isOpen]);
-
-  const modeLabel = useMemo(() => {
-    if (mode === "website-first") return "Website-first";
-    if (mode === "fallback-guided") return "Guided";
-    return "Live";
-  }, [mode]);
+  useLayoutEffect(() => {
+    const input = textareaRef.current;
+    if (!input || !isOpen) return;
+    input.style.height = "0px";
+    input.style.height = Math.min(96, Math.max(26, input.scrollHeight)) + "px";
+  }, [chatInput, isOpen]);
 
   function navigateToHref(rawHref: string) {
     const href = sanitizeHref(rawHref);
-    if (!href || typeof window === "undefined") return;
-
-    try {
-      const targetUrl = new URL(href, window.location.origin);
-
-      if (targetUrl.origin === window.location.origin) {
-        router.push(
-          `${targetUrl.pathname}${targetUrl.search}${targetUrl.hash}`,
-        );
-        return;
-      }
-
-      window.location.assign(targetUrl.toString());
-    } catch {
-      if (href.startsWith("/")) {
-        router.push(href);
-      }
+    if (!href) return;
+    const target = new URL(href, window.location.origin);
+    // Canonical website links also use client routing on preview and www.
+    if (
+      href.startsWith("/") ||
+      target.origin === window.location.origin ||
+      ["octalve.com", "www.octalve.com"].includes(target.hostname)
+    ) {
+      router.push(target.pathname + target.search + target.hash);
+    } else {
+      window.location.assign(target.toString());
     }
   }
 
-  function handleKeyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.nativeEvent.isComposing) return;
+  function submit(prompt?: string) {
+    stickToBottom.current = true;
+    void sendMessage(prompt);
+  }
 
-    if (event.key === "Enter" && !event.shiftKey) {
-      if (isMobileComposer) {
-        return;
-      }
-
-      event.preventDefault();
-      void sendMessage();
-    }
+  function minimise() {
+    setExpanded(false);
+    setConfirmReset(false);
+    closeChat();
+    requestAnimationFrame(() =>
+      document
+        .getElementById("octalve-smart-launcher")
+        ?.focus({ preventScroll: true }),
+    );
   }
 
   if (!isOpen) return null;
-
-  return (
-    <SiteDialog
-      label="Octalve Smart chat"
-      onClose={closeChat}
-      closeOnBackdrop={false}
-      className="flex flex-col"
-      style={{ backgroundColor: UI_COLORS.pageBg }}
-    >
-      <div className="flex h-1 w-full flex-none">
-        <div className="w-1/4" style={{ backgroundColor: UI_COLORS.red }} />
-        <div className="w-1/4" style={{ backgroundColor: UI_COLORS.blue }} />
-        <div className="w-1/4" style={{ backgroundColor: UI_COLORS.yellow }} />
-        <div className="w-1/4" style={{ backgroundColor: UI_COLORS.green }} />
-      </div>
-
-      <div
-        className="relative flex h-[72px] flex-none items-center justify-center border-b"
-        style={{
+  return createPortal(
+    <aside
+      ref={panelRef}
+      id="octalve-smart-panel"
+      role="dialog"
+      aria-labelledby="octalve-smart-title"
+      aria-modal="false"
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+          event.stopPropagation();
+          minimise();
+        }
+      }}
+      className={`fixed z-[85] flex w-[min(420px,calc(100vw-24px))] min-h-0 flex-col overflow-hidden rounded-2xl border shadow-[0_18px_64px_rgba(0,0,0,0.5)] text-[#F4F7FB] ${expanded ? "sm:w-[min(720px,calc(100vw-48px))]" : "sm:w-[420px]"}`}
+      style={
+        {
+          background: UI_COLORS.pageBg,
           borderColor: UI_COLORS.border,
-          backgroundColor: UI_COLORS.white,
-        }}
-      >
-        <div className="flex items-center gap-3">
-          <h2 className="text-xl font-semibold text-slate-900">
+          colorScheme: "dark",
+          width: expanded ? undefined : "min(420px, calc(100vw - 24px))",
+          right: "max(12px, env(safe-area-inset-right))",
+          bottom: `calc(${viewport?.bottom ?? 0}px + max(12px, env(safe-area-inset-bottom)))`,
+          height: expanded
+            ? "min(840px, calc(var(--smart-viewport) - 24px))"
+            : "min(680px, calc(var(--smart-viewport) * 0.85), calc(var(--smart-viewport) - 24px))",
+          "--smart-viewport": viewport ? viewport.height + "px" : "100dvh",
+          maxWidth: "calc(100vw - 24px)",
+        } as React.CSSProperties
+      }
+    >
+      <header className="flex shrink-0 items-center gap-2 border-b border-[#2B323C] bg-[#11151B] px-3 py-2.5">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#0064E0]">
+          <Headset size={21} aria-hidden="true" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2
+            id="octalve-smart-title"
+            className="truncate text-base font-semibold leading-6 text-white"
+          >
             Octalve Smart
           </h2>
-          <span className="rounded-full bg-slate-900 px-3 py-1 text-xs text-white">
-            {modeLabel}
-          </span>
+          <p className="truncate text-xs text-[#AEB7C3]">
+            AI Customer Assistant
+          </p>
         </div>
-
-        <div className="absolute left-4 flex items-center gap-2 sm:left-6">
-          <button
-            onClick={startNewChat}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full text-slate-900 transition hover:bg-slate-100"
-            aria-label="Start new chat"
-            title="Start new chat"
-          >
-            <RefreshIcon />
-          </button>
-        </div>
-
         <button
-          onClick={closeChat}
-          className="absolute right-4 inline-flex h-11 w-11 items-center justify-center rounded-full text-slate-900 transition hover:bg-slate-100 sm:right-6"
-          data-modal-initial-focus
-          aria-label="Close chat"
+          type="button"
+          aria-label="Start new chat"
+          title="Start new chat"
+          className={CONTROL}
+          onClick={() => (hasUser ? setConfirmReset(true) : startNewChat())}
         >
-          <CloseIcon />
+          <RotateCcw size={18} />
         </button>
-      </div>
-
-      <div className="flex min-h-0 flex-1 flex-col">
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-[980px] px-4 py-5 sm:px-6 md:py-8">
-            {sources.length > 0 && (
-              <div className="mb-5 flex flex-wrap gap-2 sm:mb-6">
-                {sources.slice(0, 4).map((source) => (
-                  <button
-                    key={source.url}
-                    type="button"
-                    onClick={() => navigateToHref(source.url)}
-                    className="rounded-full border px-3 py-2 text-left text-xs text-slate-700 transition hover:bg-slate-100"
-                    style={{ borderColor: UI_COLORS.border }}
-                    title={source.url}
-                  >
-                    {sourceLabel(source)}
-                  </button>
-                ))}
-              </div>
-            )}
-
-            <div className="space-y-4 sm:space-y-6">
-              {messages.map((message, index) => {
-                const isStreamingPlaceholder =
-                  message.role === "assistant" &&
-                  !message.content.trim() &&
-                  isLoading &&
-                  index === messages.length - 1;
-
-                return (
-                  <div
-                    key={message.id}
-                    className={`flex min-w-0 ${
-                      message.role === "user" ? "justify-end" : "justify-start"
-                    }`}
-                  >
-                    {message.role === "user" ? (
-                      <UserBubble message={message} />
-                    ) : isStreamingPlaceholder ? (
-                      <LoadingBubble phase={streamStatus} />
-                    ) : (
-                      <AssistantBubble
-                        message={message}
-                        onNavigate={navigateToHref}
-                      />
-                    )}
-                  </div>
-                );
-              })}
-
-              {cta && !isLoading && (
-                <div className="flex justify-start">
-                  <div className="max-w-[92%] rounded-[22px] border border-slate-200 bg-white px-4 py-4 shadow-sm sm:rounded-[26px] sm:px-5 sm:py-5">
-                    <p className="text-sm font-semibold text-slate-950">
-                      Recommended next action
-                    </p>
-                    <p className="mt-2 break-words text-sm leading-6 text-slate-600 [overflow-wrap:anywhere]">
-                      {cta.description}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() => navigateToHref(cta.url)}
-                      className="mt-4 inline-flex items-center justify-center rounded-full bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
-                    >
-                      {cta.label}
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {showFloatingSuggestions && (
-                <div className="sticky bottom-3 z-10 pt-2 sm:bottom-4 sm:pt-3">
-                  <div className="overflow-x-auto pb-1 hide-scrollbar">
-                    <div className="flex w-max min-w-full gap-2 sm:gap-2.5">
-                      {suggestions.map((prompt) => (
-                        <button
-                          key={prompt}
-                          onClick={() => void sendMessage(prompt)}
-                          disabled={isLoading}
-                          className="shrink-0 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-900 shadow-sm transition hover:bg-slate-50 disabled:opacity-60 sm:px-3.5 sm:text-sm"
-                        >
-                          {prompt}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div ref={messagesEndRef} />
-            </div>
-          </div>
-        </div>
-
-        <div
-          className="flex-none border-t px-3 pt-3 sm:px-6 sm:pt-4"
-          style={{
-            borderColor: UI_COLORS.border,
-            backgroundColor: "rgba(248, 250, 252, 0.96)",
-            backdropFilter: "blur(14px)",
-            paddingBottom: "calc(12px + env(safe-area-inset-bottom))",
-          }}
+        <button
+          type="button"
+          aria-label={expanded ? "Restore chat size" : "Expand chat"}
+          title={expanded ? "Restore size" : "Expand"}
+          className={CONTROL.replace("inline-flex", "hidden sm:inline-flex")}
+          onClick={() => setExpanded((v) => !v)}
         >
-          <div className="mx-auto max-w-[980px]">
-            <div
-              className={`overflow-hidden border bg-white shadow-[0_10px_35px_rgba(15,23,42,0.05)] transition-all duration-200 ${
-                isLargeComposerState
-                  ? "rounded-[26px] p-4 sm:rounded-[32px] sm:p-5"
-                  : "rounded-[22px] p-4 sm:rounded-[28px] sm:p-4"
-              }`}
-              style={{
-                borderColor: UI_COLORS.border,
-                backgroundColor: UI_COLORS.white,
+          {expanded ? <Minimize2 size={18} /> : <Maximize2 size={18} />}
+        </button>
+        <button
+          ref={closeRef}
+          type="button"
+          aria-label="Minimise Octalve Smart"
+          title="Minimise"
+          className={CONTROL}
+          onClick={minimise}
+        >
+          <Minus size={22} />
+        </button>
+      </header>
+      {confirmReset && (
+        <div className="shrink-0 border-b border-[#343C48] bg-[#22262D] p-3 text-sm">
+          <p>Start a new chat and clear this tab&apos;s conversation?</p>
+          <div className="mt-2 flex gap-2">
+            <button
+              type="button"
+              className="rounded-lg bg-[#0064E0] px-3 py-2 text-sm text-white"
+              onClick={() => {
+                stickToBottom.current = true;
+                startNewChat();
+                setConfirmReset(false);
+                closeRef.current?.focus({ preventScroll: true });
               }}
             >
-              <textarea
-                ref={textareaRef}
-                value={chatInput}
-                onChange={(event) => setChatInput(event.target.value)}
-                onKeyDown={handleKeyDown}
-                rows={1}
-                placeholder={
-                  isLargeComposerState
-                    ? "Ask Octalve Smart about your website, brand, cloud setup, product, or business system..."
-                    : "Reply or ask a follow-up..."
-                }
-                className="w-full resize-none border-none bg-transparent px-1 py-1 text-[15px] leading-6 text-slate-900 outline-none placeholder:text-slate-400 sm:text-base sm:leading-7"
-              />
-
-              <div className="mt-3 flex items-center justify-between gap-3 px-1">
-                <p className="min-w-0 flex-1 text-[11px] leading-4 text-slate-500 sm:text-xs sm:leading-5">
-                  {isMobileComposer
-                    ? "Use the send button"
-                    : "Enter sends • Shift + Enter for new line"}
-                </p>
-
-                {isLoading ? (
-                  <button
-                    onClick={stopGenerating}
-                    className="inline-flex h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 text-sm font-medium text-slate-900 transition hover:bg-slate-50 sm:h-11 sm:px-4"
-                    style={{ borderColor: UI_COLORS.border }}
-                    aria-label="Stop generating"
-                  >
-                    <StopIcon />
-                    <span className="hidden sm:inline">Stop</span>
-                  </button>
-                ) : (
-                  <button
-                    onClick={() => void sendMessage()}
-                    className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white transition active:scale-[0.98] sm:h-11 sm:w-11"
-                    style={{ backgroundColor: UI_COLORS.darkButton }}
-                    aria-label="Send chat message"
-                  >
-                    <SendIcon />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            <p className="mt-3 text-center text-[11px] leading-5 text-slate-500 sm:text-xs">
-              Ask about websites, branding, cloud, systems, or AI automation.
-            </p>
+              Start new
+            </button>
+            <button
+              type="button"
+              className="rounded-lg border border-[#59616C] px-3 py-2 text-sm"
+              onClick={() => {
+                setConfirmReset(false);
+                closeRef.current?.focus({ preventScroll: true });
+              }}
+            >
+              Cancel
+            </button>
           </div>
         </div>
+      )}
+      <div
+        ref={scrollRef}
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 [scrollbar-width:thin]"
+        onScroll={(event) => {
+          const el = event.currentTarget;
+          stickToBottom.current =
+            el.scrollHeight - el.scrollTop - el.clientHeight < 72;
+        }}
+        role="region"
+        aria-label="Chat conversation"
+        tabIndex={0}
+      >
+        <div className="flex flex-col gap-4">
+          {messages.map((message, index) => (
+            <div
+              key={message.id}
+              className={`flex min-w-0 ${message.role === "user" ? "justify-end" : "justify-start"}`}
+            >
+              {message.role === "user" ? (
+                <UserBubble message={message} />
+              ) : message.state === "streaming" && !message.content ? (
+                <div className="rounded-xl bg-[#22262D] p-3 text-sm text-[#D1D8E2]">
+                  {streamStatus === "retrieving"
+                    ? "Checking Octalve knowledge…"
+                    : "Preparing your answer…"}
+                </div>
+              ) : (
+                <AssistantBubble
+                  message={message}
+                  onNavigate={navigateToHref}
+                  canRetry={!isLoading && index === messages.length - 1}
+                  retry={() => {
+                    stickToBottom.current = true;
+                    void retryLast();
+                  }}
+                />
+              )}
+            </div>
+          ))}
+          {!hasUser && !isLoading && (
+            <div className="grid gap-2">
+              {suggestions.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  onClick={() => submit(prompt)}
+                  className="rounded-xl border border-[#343C48] bg-[#11151B] px-3 py-2.5 text-left text-sm leading-5 text-[#E3E9F1] hover:border-[#80B8FF] focus-visible:outline-2"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
-    </SiteDialog>
+      <p role="status" className="sr-only">
+        {isLoading
+          ? streamStatus === "retrieving"
+            ? "Checking knowledge"
+            : "Generating answer"
+          : hasUser
+            ? "Response finished. Review conversation."
+            : ""}
+      </p>
+      <div className="shrink-0 border-t border-[#2B323C] bg-[#11151B] px-3 pb-2.5 pt-2">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            submit();
+          }}
+          className="flex items-end gap-2 rounded-xl border border-[#38404C] bg-[#0B0D10] p-2 focus-within:border-[#80B8FF]"
+        >
+          <textarea
+            ref={textareaRef}
+            aria-label="Your message"
+            rows={1}
+            maxLength={3000}
+            value={chatInput}
+            onChange={(e) => setChatInput(e.target.value)}
+            onKeyDown={(event) => {
+              if (
+                event.nativeEvent.isComposing ||
+                event.key !== "Enter" ||
+                event.shiftKey
+              )
+                return;
+              if (
+                window.matchMedia("(max-width: 767px), (pointer: coarse)")
+                  .matches
+              )
+                return;
+              event.preventDefault();
+              if (!isLoading) submit();
+            }}
+            placeholder="Ask Octalve Smart…"
+            className="min-w-0 flex-1 resize-none bg-transparent px-1 py-1 text-base leading-6 text-white outline-none placeholder:text-[#AEB7C3]"
+          />
+          {isLoading ? (
+            <button
+              type="button"
+              aria-label="Stop generating"
+              title="Stop generating"
+              onClick={stopGenerating}
+              className={CONTROL}
+            >
+              <StopIcon />
+            </button>
+          ) : (
+            <button
+              type="submit"
+              disabled={!chatInput.trim()}
+              aria-label="Send chat message"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#0064E0] text-white hover:bg-[#0759BD] disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2"
+            >
+              <SendIcon />
+            </button>
+          )}
+        </form>
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] leading-4 text-[#AEB7C3]">
+          <span>AI can make mistakes. Avoid sensitive data.</span>
+          <button
+            type="button"
+            className="font-medium text-[#80B8FF] hover:underline focus-visible:outline-2"
+            onClick={() => navigateToHref("/contact")}
+          >
+            Contact support
+          </button>
+        </div>
+      </div>
+    </aside>,
+    document.body,
   );
 }
-
