@@ -72,7 +72,7 @@ export default function SuiteHero() {
     <>
       <section className="w-full bg-[#000A16]">
         <div className="mx-auto max-w-[1180px] px-4 py-12 md:py-16">
-          <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-14">
+          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-2 lg:gap-14">
             <div className="space-y-6">
               <p className="text-sm font-medium text-white/70 md:text-base">
                 Built for Founders, Business Owners & NGOs.
@@ -104,7 +104,7 @@ export default function SuiteHero() {
 
                 <Link
                   href="/start-project"
-                  className="inline-flex items-center justify-center rounded-full border border-slate-200 bg-black px-6 py-3 text-sm font-medium text-black transition hover:bg-white/40"
+                  className="inline-flex items-center justify-center rounded-full border border-slate-200 bg-black px-6 py-3 text-sm font-medium text-white transition hover:bg-white/10"
                 >
                   Book a Demo
                 </Link>
@@ -119,7 +119,7 @@ export default function SuiteHero() {
                 </Link>
               </div> */}
 
-              <div className="flex items-center gap-3 pt-3">
+              <div className="flex flex-wrap items-center gap-3 pt-3">
                 <span className="text-sm font-medium text-white/90">
                   Excellent
                 </span>
@@ -141,7 +141,7 @@ export default function SuiteHero() {
 
             <div className="relative mx-auto w-full max-w-[560px] lg:justify-self-end">
               <div
-                className="absolute right-4 top-10 h-[320px] w-[320px] rounded-full md:right-10 md:top-14 md:h-[380px] md:w-[380px]"
+                className="absolute right-0 top-10 aspect-square w-full max-w-[320px] rounded-full sm:right-4 md:right-10 md:top-14 md:max-w-[380px]"
                 style={{ background: "rgba(245, 200, 55, .55)" }}
               />
 
@@ -182,7 +182,7 @@ export default function SuiteHero() {
               </div>
 
               <div className="relative z-10 pt-10 md:pt-12">
-                <div className="relative ml-auto h-[340px] w-[340px] overflow-hidden rounded-[50px] md:h-[420px] md:w-[420px]">
+                <div className="relative ml-auto aspect-square w-full max-w-[340px] overflow-hidden rounded-[50px] md:max-w-[420px]">
                   <Image
                     src={suiteAssets.suiteHeroImage}
                     alt="Octalve Suite hero preview"

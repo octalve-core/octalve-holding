@@ -44,7 +44,7 @@ import { trendPosts } from "./content";
 
 export default function TrendsPage() {
   return (
-    <ModelShell>
+    <ModelShell layout="immersive">
       <TrendsHero />
 
       <section id="trends-list" className="bg-[#F8FAFC]">

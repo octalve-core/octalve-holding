@@ -345,7 +345,7 @@ export default function Hero() {
   return (
     <section
       aria-labelledby="octalve-hero-title"
-      className="relative isolate flex w-full flex-1 flex-col overflow-hidden bg-[#0A0D11] px-4 pb-12 pt-3 text-white sm:px-5 lg:px-5 lg:pb-14"
+      className="holding-hero holding-hero-screen relative isolate flex w-full flex-col overflow-hidden bg-[#0A0D11] px-4 pb-12 [--holding-hero-space:0.75rem] text-white sm:px-5 lg:px-5 lg:pb-14"
     >
       <div
         aria-hidden="true"
@@ -358,7 +358,7 @@ export default function Hero() {
       <div className="absolute inset-0 -z-10 bg-[radial-gradient(circle_at_top,rgba(255,255,255,0.05),transparent_30%)]" />
 
       <div className="mx-auto flex w-full max-w-[1540px] flex-1 flex-col bg-transparent">
-        <div className="mx-auto w-full max-w-[1200px] px-2 pt-[72px] text-center sm:px-4 lg:pt-[86px]">
+        <div className="mx-auto w-full max-w-[1200px] px-2 pt-8 text-center sm:px-4 lg:pt-12">
           <h1
             id="octalve-hero-title"
             className="mx-auto max-w-[980px] text-balance text-[clamp(2.75rem,5vw,5rem)] font-medium leading-[0.98] tracking-[-0.055em] text-white"

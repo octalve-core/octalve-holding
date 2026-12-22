@@ -32,7 +32,7 @@ export default function LeapHero() {
   const activeItem = rotatingItems[activeIndex];
 
   return (
-    <section className="relative isolate overflow-hidden bg-[#020714] px-4 py-10 sm:px-6 sm:py-10 md:py-6 lg:px-8 lg:py-8">
+    <section className="holding-hero holding-hero-screen relative isolate flex flex-col justify-center overflow-hidden bg-[#020714] px-4 pb-10 [--holding-hero-space:2.5rem] sm:px-6 md:pb-6 md:[--holding-hero-space:1.5rem] lg:px-8 lg:pb-8 lg:[--holding-hero-space:2rem]">
       <div className="absolute inset-0">
         {/* Base Background & Top Glow */}
         <div
@@ -83,8 +83,8 @@ export default function LeapHero() {
         <div className="absolute right-[10%] top-[20%] h-28 w-28 rounded-full bg-[#FC7E24]/[0.05] blur-3xl md:h-40 md:w-40" />
       </div>
 
-      <div className="relative z-10 mx-auto max-w-[1200px]">
-        <div className="mx-auto flex min-h-[620px] max-w-[1080px] flex-col items-center justify-center text-center sm:min-h-[680px] md:min-h-[760px]">
+      <div className="relative z-10 mx-auto w-full max-w-[1200px]">
+        <div className="mx-auto flex max-w-[1080px] flex-col items-center justify-center text-center">
           <div
             className="inline-flex max-w-full items-center gap-3 rounded-full border px-3 py-2 shadow-[0_10px_30px_rgba(0,0,0,0.18)] backdrop-blur-xl sm:px-4"
             style={{

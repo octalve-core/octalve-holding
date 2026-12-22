@@ -7,9 +7,8 @@ import { AdedotunHero } from "./sections/hero";
 
 export function AdedotunIdowuProfilePage() {
   return (
-    <ModelShell>
+    <ModelShell secondaryNavigation={<LeadershipStripNav />}>
       <div className="bg-[#F5F7F8]">
-        <LeadershipStripNav />
         <AdedotunHero />
         {/* <AdedotunDelivery /> */}
         {/* <AdedotunTimeline /> */}

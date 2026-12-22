@@ -12,8 +12,8 @@ import SuiteCta from "./components/suite-cta";
 
 export default function SuitePage() {
   return (
-    <ModelShell>
-      <SuiteSecondaryHeader />
+    <ModelShell secondaryNavigation={<SuiteSecondaryHeader />}>
+
       <SuiteHero />
       <SuiteWhy />
       <SuiteOverview />

@@ -2056,7 +2056,7 @@ import { lockPageScroll } from "@/lib/page-scroll-lock";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ChevronDown,
   ChevronRight,
@@ -2630,16 +2630,19 @@ export default function Header() {
     return lockPageScroll();
   }, [mobileOpen]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const element = headerRef.current;
     if (!element) return;
-    const update = () => document.documentElement.style.setProperty("--holding-header-height", `${element.offsetHeight}px`);
+    const root = document.documentElement;
+    const update = () => {
+      root.style.setProperty("--holding-header-height", `${element.getBoundingClientRect().height}px`);
+    };
     update();
     const observer = new ResizeObserver(update);
-    observer.observe(element);
+    observer.observe(element, { box: "border-box" });
     return () => {
       observer.disconnect();
-      document.documentElement.style.removeProperty("--holding-header-height");
+      root.style.removeProperty("--holding-header-height");
     };
   }, []);
 
@@ -2655,7 +2658,7 @@ export default function Header() {
   }
 
   return (
-    <header ref={headerRef} className="sticky top-0 z-[70] w-full shrink-0">
+    <header ref={headerRef} data-holding-header className="sticky top-0 z-[70] w-full shrink-0">
       <div className="w-full overflow-visible rounded-b-2xl bg-[#0A0D11] shadow-[0_24px_70px_rgba(0,0,0,0.34)]">
         <div className="flex h-[5px] w-full overflow-hidden">
           <div className="w-1/4" style={{ backgroundColor: NAV_COLORS.red }} />
@@ -2751,7 +2754,7 @@ export default function Header() {
           {mobileOpen ? (
             <div
               id="octalve-mobile-menu"
-              className="absolute left-0 right-0 top-full z-[90] mx-4 mt-2 max-h-[calc(100dvh-var(--holding-header-height,128px)-16px)] overflow-y-auto rounded-[24px] border border-white/10 bg-[#0D1014] p-4 shadow-[0_24px_70px_rgba(0,0,0,0.42)] 2xl:hidden"
+              className="absolute left-0 right-0 top-full z-[90] mx-4 mt-2 max-h-[max(0px,calc(100dvh-var(--holding-header-height,var(--holding-header-fallback))-16px))] overflow-y-auto rounded-[24px] border border-white/10 bg-[#0D1014] p-4 shadow-[0_24px_70px_rgba(0,0,0,0.42)] 2xl:hidden"
             >
               <HeaderSearch onNavigate={closeMobileMenu} />
 

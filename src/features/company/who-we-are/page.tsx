@@ -7,7 +7,7 @@ import Partners from "@/components/sections/partners";
 
 export function WhoWeArePage() {
   return (
-    <ModelShell>
+    <ModelShell layout="immersive">
       <div className="bg-[#F5F7F8]">
         <WhoWeAreHero />
         <WhoWeAreStory />

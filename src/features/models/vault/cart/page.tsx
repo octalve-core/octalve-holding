@@ -13,8 +13,7 @@ export default function VaultCartPage() {
   const { items, subtotal, isEmpty, removeItem, clearCart } = useVaultCart();
 
   return (
-    <ModelShell>
-      <VaultStripNav />
+    <ModelShell secondaryNavigation={<VaultStripNav />}>
 
       <section className="px-4 py-16 sm:px-6 md:py-20">
         <div className="mx-auto max-w-[1100px]">

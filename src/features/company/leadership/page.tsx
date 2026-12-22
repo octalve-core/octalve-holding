@@ -6,9 +6,8 @@ import { LeadershipGrid } from "./sections/leadership-grid";
 
 export function LeadershipPage() {
   return (
-    <ModelShell>
+    <ModelShell secondaryNavigation={<LeadershipStripNav />}>
       <div className="bg-[#F5F7F8]">
-        <LeadershipStripNav />
         <LeadershipHero />
         <LeadershipGrid />
       </div>

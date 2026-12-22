@@ -7,8 +7,8 @@ import SuiteSecondaryHeader from "@/components/suite/SuiteSecondaryHeader";
 
 export default function LaunchSuitePage() {
   return (
-    <ModelShell>
-      <SuiteSecondaryHeader />
+    <ModelShell secondaryNavigation={<SuiteSecondaryHeader />}>
+
       <LaunchHero />
       <LaunchTimeline />
       <LaunchCta />

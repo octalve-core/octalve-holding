@@ -118,52 +118,50 @@ const VAULT_SITE = "https://vault.octalve.com";
  */
 export default function VaultTransitionPage() {
   return (
-    <ModelShell>
-      <main className="bg-[#060708]">
-        <section
-          aria-labelledby="octalve-vault-heading"
-          className="relative isolate flex min-h-[calc(100svh-124px)] items-center justify-center overflow-hidden bg-[#060708] px-5 py-20 text-center sm:px-6 sm:py-24 lg:min-h-[calc(100svh-124px)]"
-        >
-          {/* Use an artwork-only image with no baked-in icon, text, or button. */}
-          <div
-            className="pointer-events-none absolute inset-0 -z-20 bg-cover bg-center"
-            aria-hidden="true"
-            style={{
-              backgroundImage: "url('/images/octalve-vault-gateway-bg.webp')",
-            }}
-          />
-          <div
-            className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(7,8,10,0.14),rgba(0,0,0,0.17))]"
-            aria-hidden="true"
-          />
+    <ModelShell layout="immersive">
+      <section
+        aria-labelledby="octalve-vault-heading"
+        className="holding-hero holding-hero-screen relative isolate flex items-center justify-center overflow-hidden bg-[#060708] px-5 pb-16 [--holding-hero-space:4rem] text-center sm:px-6 sm:pb-20 sm:[--holding-hero-space:5rem]"
+      >
+        {/* Use an artwork-only image with no baked-in icon, text, or button. */}
+        <div
+          className="pointer-events-none absolute inset-0 -z-20 bg-cover bg-center"
+          aria-hidden="true"
+          style={{
+            backgroundImage: "url('/images/octalve-vault-gateway-bg.webp')",
+          }}
+        />
+        <div
+          className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(180deg,rgba(7,8,10,0.14),rgba(0,0,0,0.17))]"
+          aria-hidden="true"
+        />
 
-          <div className="mx-auto flex w-full max-w-[680px] flex-col items-center">
-            <ShieldCheck
-              className="mb-7 h-[52px] w-[52px] text-white sm:mb-8 sm:h-[58px] sm:w-[58px]"
-              strokeWidth={1.2}
-              aria-hidden="true"
-            />
-            <h1
-              id="octalve-vault-heading"
-              className="max-w-[630px] text-balance text-[clamp(2rem,4.2vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.055em] text-white"
-            >
-              Lock in with innovation and growth assets.
-            </h1>
-            <p className="mt-6 max-w-[640px] text-pretty text-[15px] leading-[1.75] text-white/92 sm:text-[18px]">
-              Octalve Vault gives founders, businesses, and teams practical
-              digital resources they can purchase securely and access through
-              their private Vault after verified payment.
-            </p>
-            <Link
-              href={VAULT_SITE}
-              className="mt-7 inline-flex min-h-[45px] items-center justify-center gap-2 rounded-[10px] bg-[#2878EB] px-6 py-3 text-[13px] font-medium text-white transition hover:bg-[#0064E0] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
-            >
-              vault.octalve.com
-              <ArrowRight aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
-            </Link>
-          </div>
-        </section>
-      </main>
+        <div className="mx-auto flex w-full max-w-[680px] flex-col items-center">
+          <ShieldCheck
+            className="mb-7 h-[52px] w-[52px] text-white sm:mb-8 sm:h-[58px] sm:w-[58px]"
+            strokeWidth={1.2}
+            aria-hidden="true"
+          />
+          <h1
+            id="octalve-vault-heading"
+            className="max-w-[630px] text-balance text-[clamp(2rem,4.2vw,2.75rem)] font-medium leading-[1.08] tracking-[-0.055em] text-white"
+          >
+            Lock in with innovation and growth assets.
+          </h1>
+          <p className="mt-6 max-w-[640px] text-pretty text-[15px] leading-[1.75] text-white/92 sm:text-[18px]">
+            Octalve Vault gives founders, businesses, and teams practical
+            digital resources they can purchase securely and access through
+            their private Vault after verified payment.
+          </p>
+          <Link
+            href={VAULT_SITE}
+            className="mt-7 inline-flex min-h-[45px] items-center justify-center gap-2 rounded-[10px] bg-[#2878EB] px-6 py-3 text-[13px] font-medium text-white transition hover:bg-[#0064E0] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
+          >
+            vault.octalve.com
+            <ArrowRight aria-hidden="true" className="h-4 w-4" strokeWidth={2} />
+          </Link>
+        </div>
+      </section>
     </ModelShell>
   );
 }

@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export function WhoWeAreHero() {
   return (
-    <section className="relative min-h-[100svh] overflow-hidden bg-[#000A16] text-white">
+    <section className="holding-hero holding-hero-screen relative isolate flex flex-col overflow-hidden bg-[#000A16] text-white">
       <video
         className="absolute inset-0 h-full w-full object-cover"
         autoPlay
@@ -19,7 +19,7 @@ export function WhoWeAreHero() {
       <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/20 to-black/55" />
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_0%,rgba(0,0,0,0.18)_55%,rgba(0,0,0,0.48)_100%)]" />
 
-      <div className="relative z-10 flex min-h-[100svh] items-center justify-center px-5 sm:px-6 lg:px-8">
+      <div className="relative z-10 flex flex-1 items-center justify-center px-5 py-12 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-[980px] text-center">
           <p className="text-sm font-medium uppercase tracking-[0.28em] text-white/75 sm:text-[15px]">
             Who We Are

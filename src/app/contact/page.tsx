@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import ContactPageFeature from "@/features/contact/page";
-import Header from "@/components/layout/header";
-import Footer from "@/components/layout/footer";
+import SiteShell from "@/components/layout/site-shell";
 
 export const metadata: Metadata = {
   title: "Contact Us | Octalve",
@@ -11,12 +10,8 @@ export const metadata: Metadata = {
 
 export default function ContactPage() {
   return (
-    <>
-      <Header />
-      <main>
-        <ContactPageFeature />
-      </main>
-      <Footer />
-    </>
+    <SiteShell>
+      <ContactPageFeature />
+    </SiteShell>
   );
 }

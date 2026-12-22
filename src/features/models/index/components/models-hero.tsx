@@ -39,7 +39,7 @@ export default function ModelsHero({
   totalCount,
 }: ModelsHeroProps) {
   return (
-    <section className="relative overflow-hidden bg-white px-4 pb-14 pt-16 sm:px-6 sm:pb-16 sm:pt-20 lg:px-8 lg:pb-20 lg:pt-24">
+    <section className="holding-hero relative overflow-hidden bg-white px-4 pb-14 [--holding-hero-space:4rem] sm:px-6 sm:pb-16 sm:[--holding-hero-space:5rem] lg:px-8 lg:pb-20 lg:[--holding-hero-space:6rem]">
       <div className="pointer-events-none absolute inset-0">
         <div className="absolute left-[-180px] top-[-160px] h-[420px] w-[420px] rounded-full bg-[#0064E0]/10 blur-3xl" />
         <div className="absolute right-[-160px] top-[-120px] h-[420px] w-[420px] rounded-full bg-[#29BE3E]/10 blur-3xl" />

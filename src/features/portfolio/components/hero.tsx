@@ -1,6 +1,6 @@
 export default function PortfolioHero() {
   return (
-    <section className="bg-white">
+    <section className="holding-hero bg-white">
       <div className="mx-auto max-w-[1280px] px-5 py-20 sm:px-6 lg:px-8 lg:py-24">
         <div className="max-w-3xl">
           <span className="inline-flex rounded-full border border-slate-200 px-4 py-1.5 text-sm font-medium text-slate-600">

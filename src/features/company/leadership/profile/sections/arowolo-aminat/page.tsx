@@ -7,9 +7,8 @@ import { ArowoloHero } from "./sections/hero";
 
 export function ArowoloAminatProfilePage() {
   return (
-    <ModelShell>
+    <ModelShell secondaryNavigation={<LeadershipStripNav />}>
       <div className="bg-[#F5F7F8]">
-        <LeadershipStripNav />
         <ArowoloHero />
         {/* <ArowoloAdministration /> */}
         {/* <ArowoloSupport /> */}
