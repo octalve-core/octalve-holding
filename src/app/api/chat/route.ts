@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { generateAnswerStream } from "../../../lib/ai/answer";
+import {
+  generateAnswerStream,
+  ProviderStreamError,
+} from "../../../lib/ai/answer";
 import {
   buildRetrievalQuery,
   directPublicAnswer,
@@ -162,9 +165,17 @@ export async function POST(request: NextRequest) {
             }
           if (!wroteAnyText) throw new Error("No text returned");
           send("done", { ok: true });
-        } catch {
+        } catch (error) {
           if (canWrite()) {
-            console.warn("[api/chat] AI response incomplete");
+            console.warn("[api/chat] AI response incomplete", {
+              reason:
+                error instanceof ProviderStreamError
+                  ? error.kind
+                  : signal.aborted
+                    ? "deadline_or_cancel"
+                    : "unexpected",
+              partial: wroteAnyText,
+            });
             send("error", { message: userFacingErrorMessage() });
             send("done", { ok: false, partial: wroteAnyText });
           }

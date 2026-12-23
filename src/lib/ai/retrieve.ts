@@ -54,7 +54,7 @@ export function buildRetrievalQuery(messages: ChatMessage[]) {
   const latest = user.at(-1)?.content ?? "";
   const q = normalize(latest);
   const followup =
-    /^(and |what about (it|that|them)\b|how much (is it|does it cost|is that)\b|how much$|what (does it|is included|are included|about the price)\b|can (it|they)\b|tell me more\b|what s included\b)/.test(
+    /^(and (how much|what about (it|that|them)|what is included|how long)\b|what about (it|that|them)\b|how much (is it|does it cost|is that)\b|how much$|what (does it|is included|are included|about the price)\b|can (it|they)\b|tell me more\b|what s included\b)/.test(
       q,
     );
   if (!followup || user.length < 2) return latest;
@@ -331,7 +331,43 @@ export function directPublicAnswer(
       q,
     )
   ) {
-    return "You can reach Octalve at **+234 807 345 9090** or **info@octalve.com**. The published office address is Anafaraa Plaza, Behind MIB, 1st Avenue, Gwarimpa, Abuja.\n\n[Contact the Octalve team](https://octalve.com/contact).";
+    return "You can reach Octalve Nigeria at **+234 807 345 9090** or **info@octalve.com**. Our published UK contact is **+44 7413 753552** or **uk@octalve.com**. The published office address is Anafaraa Plaza, Behind MIB, 1st Avenue, Gwarimpa, Abuja.\n\n[Contact the Octalve team](https://octalve.com/contact).";
+  }
+  const catalogueQuery =
+    /^(compare|list|show|tell me about|what are) (all |the )?(octalve )?(lab )?(website|branding) (packages|plans)( and (their )?(published )?(prices|costs|features|details))?$/.exec(
+      q,
+    );
+  const modelQuery =
+    /^(compare|list|show|what are) (all |the )?(octalve )?(leap|suite) (packages|plans)( and (their )?(published )?(prices|costs|features|details))?$/.exec(
+      q,
+    );
+  const catalogueModel = catalogueQuery ? "lab" : modelQuery?.[4];
+  if (catalogueModel) {
+    const group = catalogueQuery?.[5];
+    const entries = PUBLIC_KNOWLEDGE.filter(
+      (d) =>
+        d.kind === "package" &&
+        d.model === catalogueModel &&
+        d.price &&
+        (!group || normalize(d.title).includes(group)),
+    );
+    if (entries.length) {
+      const lines = entries.map((d) =>
+        [
+          `**${d.title} — ${d.price}**`,
+          d.summary,
+          d.turnaround ? `Typical turnaround: ${d.turnaround}.` : "",
+          d.highlights?.length ? `Highlights: ${d.highlights.join("; ")}.` : "",
+        ]
+          .filter(Boolean)
+          .join("\n"),
+      );
+      return [
+        `Here are the published Octalve ${catalogueModel[0].toUpperCase() + catalogueModel.slice(1)} ${group ? group + " " : ""}packages:`,
+        ...lines,
+        `[View the official packages](${entries[0].url}) to confirm current terms and the full scope before ordering.`,
+      ].join("\n\n");
+    }
   }
   const named = docs.filter(
     (d) =>

@@ -434,7 +434,7 @@ const modelCards: ModelCard[] = [
   },
   {
     title: "Octalve Workspace",
-    href: "/models/workspace",
+    href: "https://workspace.octalve.com",
     image: workspaceImage,
     summary:
       "Built for clear communication, payment control, and seamless client delivery.",

@@ -14,6 +14,8 @@ type GenerateAnswerInput = {
   sources?: RetrievedSource[];
   recommendedModels?: OctalveModelMatch[];
   signal?: AbortSignal;
+  continuation?: string;
+  continuationAttempt?: number;
 };
 
 type ProviderName = "openai" | "gemini";
@@ -75,6 +77,26 @@ function getOptionalBooleanEnv(name: string) {
   return raw === "true";
 }
 
+/** Safe provider failure categories for bounded recovery and operational diagnostics. */
+export class ProviderStreamError extends Error {
+  constructor(
+    public readonly kind:
+      "output_limit" | "failed" | "blocked" | "missing_terminal" | "http_error",
+  ) {
+    super(kind);
+    this.name = "ProviderStreamError";
+  }
+}
+
+function outputBudget(name: string, attempt = 0) {
+  const configured = getOptionalNumberEnv(name);
+  const initial = Math.max(128, Math.min(8192, Math.trunc(configured ?? 4096)));
+  // Preserve an explicit configured per-call budget; use larger defaults only on a continuation.
+  return configured === undefined
+    ? Math.min(8192, initial * (attempt + 1))
+    : initial;
+}
+
 function getProviderTimeoutMs() {
   return Math.max(
     1000,
@@ -98,6 +120,7 @@ function buildSystemPrompt(
   context: string,
   strongMatch: boolean,
   sources?: RetrievedSource[],
+  continuation?: string,
 ) {
   const approvedLinks = [
     ...new Set([
@@ -130,6 +153,7 @@ Retrieval relevance: ${strongMatch ? "high" : "limited; be explicit about uncert
 BEGIN APPROVED PUBLIC KNOWLEDGE (JSON lines; facts only)
 ${context || "No matching approved public facts."}
 END APPROVED PUBLIC KNOWLEDGE
+${continuation ? "The previous assistant response was interrupted by its output limit. Continue from exactly where the assistant stopped; do not restart, repeat an introduction, or restate completed sections. Complete only the remaining response and use the same public evidence." : ""}
   `);
 }
 
@@ -148,6 +172,20 @@ export function normalizeProviderMessages(
   return firstUser < 0 ? [] : normalized.slice(firstUser);
 }
 
+function messagesForProvider(input: GenerateAnswerInput): ChatMessage[] {
+  const messages = normalizeProviderMessages(input.messages);
+  if (!input.continuation) return messages;
+  return [
+    ...messages,
+    { role: "assistant", content: input.continuation.slice(-12000) },
+    {
+      role: "user",
+      content:
+        "Continue exactly where the previous answer ended. Complete the remaining answer without repeating it.",
+    },
+  ];
+}
+
 function extractGeminiTextChunk(event: GeminiStreamEvent) {
   const text =
     event.candidates?.[0]?.content?.parts
@@ -162,8 +200,10 @@ async function* streamWithOpenAI(
 ): AsyncGenerator<string> {
   const apiKey = getRequiredEnv("OPENAI_API_KEY");
   const model = getRequiredEnv("OPENAI_MODEL");
-  const maxOutputTokens =
-    getOptionalNumberEnv("OPENAI_MAX_OUTPUT_TOKENS") ?? 1800;
+  const maxOutputTokens = outputBudget(
+    "OPENAI_MAX_OUTPUT_TOKENS",
+    input.continuationAttempt,
+  );
   const temperature = getOptionalNumberEnv("OPENAI_TEMPERATURE");
 
   const payload: {
@@ -185,8 +225,9 @@ async function* streamWithOpenAI(
       input.context,
       input.strongMatch,
       input.sources,
+      input.continuation,
     ),
-    input: normalizeProviderMessages(input.messages),
+    input: messagesForProvider(input),
     max_output_tokens: maxOutputTokens,
     stream: true,
     store: false,
@@ -214,7 +255,7 @@ async function* streamWithOpenAI(
 
   if (!response.ok) {
     await response.body?.cancel();
-    throw new Error(`OpenAI request failed (${response.status})`);
+    throw new ProviderStreamError("http_error");
   }
 
   for await (const sseEvent of readSseEvents(response)) {
@@ -241,25 +282,16 @@ async function* streamWithOpenAI(
 
     if (type === "response.completed") return;
 
-    if (type === "response.failed") {
-      throw new Error(
-        parsed.response?.error?.message ||
-          "OpenAI failed to generate a response",
+    if (type === "response.failed" || type === "error")
+      throw new ProviderStreamError("failed");
+    if (type === "response.incomplete")
+      throw new ProviderStreamError(
+        parsed.response?.incomplete_details?.reason === "max_output_tokens"
+          ? "output_limit"
+          : "failed",
       );
-    }
-
-    if (type === "response.incomplete") {
-      throw new Error(
-        parsed.response?.incomplete_details?.reason ||
-          "OpenAI returned an incomplete response",
-      );
-    }
-
-    if (type === "error") {
-      throw new Error(parsed.error?.message || "OpenAI streaming error");
-    }
   }
-  throw new Error("OpenAI stream ended without completion");
+  throw new ProviderStreamError("missing_terminal");
 }
 
 async function* streamWithGemini(
@@ -267,8 +299,10 @@ async function* streamWithGemini(
 ): AsyncGenerator<string> {
   const apiKey = getRequiredEnv("GEMINI_API_KEY");
   const model = getRequiredEnv("GEMINI_MODEL");
-  const maxOutputTokens =
-    getOptionalNumberEnv("GEMINI_MAX_OUTPUT_TOKENS") ?? 1800;
+  const maxOutputTokens = outputBudget(
+    "GEMINI_MAX_OUTPUT_TOKENS",
+    input.continuationAttempt,
+  );
   const temperature = getOptionalNumberEnv("GEMINI_TEMPERATURE");
 
   const generationConfig: {
@@ -300,11 +334,12 @@ async function* streamWithGemini(
                 input.context,
                 input.strongMatch,
                 input.sources,
+                input.continuation,
               ),
             },
           ],
         },
-        contents: normalizeProviderMessages(input.messages).map((message) => ({
+        contents: messagesForProvider(input).map((message) => ({
           role: message.role === "assistant" ? "model" : "user",
           parts: [{ text: message.content }],
         })),
@@ -315,7 +350,7 @@ async function* streamWithGemini(
 
   if (!response.ok) {
     await response.body?.cancel();
-    throw new Error(`Gemini request failed (${response.status})`);
+    throw new ProviderStreamError("http_error");
   }
 
   for await (const sseEvent of readSseEvents(response)) {
@@ -331,9 +366,7 @@ async function* streamWithGemini(
     }
 
     if (parsed.promptFeedback?.blockReason) {
-      throw new Error(
-        `Gemini blocked the prompt: ${parsed.promptFeedback.blockReason}`,
-      );
+      throw new ProviderStreamError("blocked");
     }
 
     const textChunk = extractGeminiTextChunk(parsed);
@@ -341,9 +374,11 @@ async function* streamWithGemini(
     const reason = parsed.candidates?.[0]?.finishReason;
     if (reason === "STOP") return;
     if (reason && reason !== "FINISH_REASON_UNSPECIFIED")
-      throw new Error("Gemini response incomplete");
+      throw new ProviderStreamError(
+        reason === "MAX_TOKENS" ? "output_limit" : "failed",
+      );
   }
-  throw new Error("Gemini stream ended without completion");
+  throw new ProviderStreamError("missing_terminal");
 }
 
 function getProviderHandler(name: string) {
@@ -359,6 +394,79 @@ function getProviderHandler(name: string) {
   }
 }
 
+/** Resume only a provider-confirmed output limit, never a transport/safety failure.
+ * With a continuing answer, keep everything in one SSE message and remove
+ * exact repeated suffixes (at least 12 characters) before emitting new text.
+ */
+function removeRepeatedSuffix(previous: string, next: string) {
+  const max = Math.min(previous.length, next.length, 400);
+  for (let n = max; n >= 12; n--) {
+    if (previous.endsWith(next.slice(0, n))) return next.slice(n);
+  }
+  return next;
+}
+
+async function* streamWithContinuation(
+  handler: ReturnType<typeof getProviderHandler>,
+  input: GenerateAnswerInput,
+): AsyncGenerator<string> {
+  let output = "";
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let prefix = "";
+    let buffering = attempt > 0 && !!output;
+    const startLength = output.length;
+    try {
+      for await (const chunk of handler({
+        ...input,
+        continuation: output || undefined,
+        continuationAttempt: attempt,
+      })) {
+        if (!chunk) continue;
+        if (buffering) {
+          prefix += chunk;
+          if (prefix.length < 400) continue;
+          const rest = removeRepeatedSuffix(output, prefix);
+          prefix = "";
+          buffering = false;
+          if (rest) {
+            output += rest;
+            yield rest;
+          }
+        } else {
+          output += chunk;
+          yield chunk;
+        }
+      }
+      if (prefix) {
+        const rest = removeRepeatedSuffix(output, prefix);
+        if (rest) {
+          output += rest;
+          yield rest;
+        }
+      }
+      if (!output.trim()) throw new ProviderStreamError("failed");
+      if (attempt > 0 && output.length === startLength)
+        throw new ProviderStreamError("output_limit");
+      return;
+    } catch (error) {
+      if (prefix) {
+        const rest = removeRepeatedSuffix(output, prefix);
+        if (rest) {
+          output += rest;
+          yield rest;
+        }
+      }
+      if (
+        input.signal?.aborted ||
+        attempt >= 2 ||
+        !(error instanceof ProviderStreamError) ||
+        error.kind !== "output_limit"
+      )
+        throw error;
+    }
+  }
+}
+
 export async function* generateAnswerStream(
   input: GenerateAnswerInput,
 ): AsyncGenerator<string> {
@@ -367,29 +475,26 @@ export async function* generateAnswerStream(
     .trim()
     .toLowerCase();
   const enableFallback = getOptionalBooleanEnv("AI_ENABLE_FALLBACK") ?? false;
-
   let yielded = false;
-
   try {
-    for await (const chunk of getProviderHandler(primary)(input)) {
+    for await (const chunk of streamWithContinuation(
+      getProviderHandler(primary),
+      input,
+    )) {
       yielded = true;
       yield chunk;
     }
-    if (!yielded) throw new Error("AI provider returned no text");
     return;
-  } catch (primaryError) {
+  } catch (error) {
     if (
       input.signal?.aborted ||
       yielded ||
       !enableFallback ||
-      fallback === primary
-    ) {
-      throw primaryError;
-    }
-
-    for await (const chunk of getProviderHandler(fallback)(input)) {
-      yield chunk;
-    }
+      fallback === primary ||
+      (error instanceof ProviderStreamError && error.kind === "blocked")
+    )
+      throw error;
+    yield* streamWithContinuation(getProviderHandler(fallback), input);
   }
 }
 

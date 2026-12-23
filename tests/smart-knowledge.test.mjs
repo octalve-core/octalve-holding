@@ -209,7 +209,7 @@ test("direct exact answers contain verified facts, no direct answer to ambiguous
     assert.match(directPublicAnswer(q, r.documents), expected);
     assert.ok(r.sources.length > 0);
   }
-  const q = "Compare Lab website packages";
+  const q = "Which Lab package is best for my specific e-commerce business?";
   assert.equal(
     directPublicAnswer(q, (await retrieveWebsiteContext(q)).documents),
     null,
@@ -338,5 +338,157 @@ test("OpenAI and Gemini requests preserve role boundaries and stream replies", a
       if (oldEnv[key] === undefined) delete process.env[key];
       else process.env[key] = oldEnv[key];
     }
+  }
+});
+
+test("public catalogue comparisons complete offline and retain all displayed prices", async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = () => {
+    throw new Error("catalogue comparison must not call a provider");
+  };
+  try {
+    const query = "Compare Lab website packages and their published prices.";
+    const response = await POST(request([{ role: "user", content: query }]));
+    const body = await response.text();
+    for (const value of [
+      "₦200,500",
+      "₦280,000",
+      "₦450,000",
+      "14–21 working days",
+    ])
+      assert.ok(body.includes(value));
+    assert.match(body, /event: done\ndata: \{"ok":true\}/);
+    assert.doesNotMatch(body, /event: error/);
+    assert.doesNotMatch(body, /Starter Branding Plan/);
+    assert.equal(
+      buildRetrievalQuery([
+        { role: "user", content: "What is Octalve Lab?" },
+        { role: "user", content: "And what is Workspace?" },
+      ]),
+      "And what is Workspace?",
+    );
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+
+test("confirmed output limits continue on the same assistant response for both providers", async () => {
+  const original = globalThis.fetch;
+  const old = { ...process.env };
+  const messages = [{ role: "user", content: "Give me a detailed answer" }];
+  const partial = "First section is complete. Second section begins:";
+  const ending = " The remaining answer is complete.";
+  try {
+    process.env.OPENAI_API_KEY = "fixture";
+    process.env.OPENAI_MODEL = "fixture";
+    process.env.GEMINI_API_KEY = "fixture";
+    process.env.GEMINI_MODEL = "fixture";
+    delete process.env.OPENAI_MAX_OUTPUT_TOKENS;
+    delete process.env.GEMINI_MAX_OUTPUT_TOKENS;
+    for (const provider of ["openai", "gemini"]) {
+      process.env.AI_PROVIDER = provider;
+      process.env.AI_ENABLE_FALLBACK = "false";
+      let calls = 0;
+      globalThis.fetch = async (_url, options) => {
+        calls++;
+        const payload = JSON.parse(options.body);
+        if (calls === 2) {
+          if (provider === "openai") {
+            assert.equal(payload.input.at(-2).content, partial);
+            assert.match(payload.instructions, /Do not restart|do not restart/);
+          } else assert.equal(payload.contents.at(-2).parts[0].text, partial);
+        }
+        const budget =
+          provider === "openai"
+            ? payload.max_output_tokens
+            : payload.generationConfig.maxOutputTokens;
+        assert.ok(budget >= 4096 && budget <= 8192);
+        const text = calls === 1 ? partial : "Second section begins:" + ending;
+        if (provider === "openai")
+          return frames(
+            { type: "response.output_text.delta", delta: text },
+            calls === 1
+              ? {
+                  type: "response.incomplete",
+                  response: {
+                    incomplete_details: { reason: "max_output_tokens" },
+                  },
+                }
+              : { type: "response.completed" },
+          );
+        return frames({
+          candidates: [
+            {
+              content: { parts: [{ text }] },
+              finishReason: calls === 1 ? "MAX_TOKENS" : "STOP",
+            },
+          ],
+        });
+      };
+      let text = "";
+      for await (const part of generateAnswerStream({
+        messages,
+        context: "public facts",
+        strongMatch: true,
+      }))
+        text += part;
+      assert.equal(calls, 2);
+      assert.equal(text, partial + ending);
+    }
+  } finally {
+    globalThis.fetch = original;
+    for (const key of [
+      "AI_PROVIDER",
+      "AI_ENABLE_FALLBACK",
+      "OPENAI_API_KEY",
+      "OPENAI_MODEL",
+      "GEMINI_API_KEY",
+      "GEMINI_MODEL",
+      "OPENAI_MAX_OUTPUT_TOKENS",
+      "GEMINI_MAX_OUTPUT_TOKENS",
+    ]) {
+      if (old[key] === undefined) delete process.env[key];
+      else process.env[key] = old[key];
+    }
+  }
+});
+
+test("transport loss is never falsely completed or retried after partial text", async () => {
+  const original = globalThis.fetch;
+  const old = { ...process.env };
+  let calls = 0;
+  process.env.AI_PROVIDER = "openai";
+  process.env.OPENAI_API_KEY = "fixture";
+  process.env.OPENAI_MODEL = "fixture";
+  process.env.AI_ENABLE_FALLBACK = "true";
+  globalThis.fetch = async () => {
+    calls++;
+    return frames({
+      type: "response.output_text.delta",
+      delta: "Partial response",
+    });
+  };
+  try {
+    let answer = "";
+    await assert.rejects(async () => {
+      for await (const chunk of generateAnswerStream({
+        messages: [{ role: "user", content: "Question" }],
+        context: "",
+        strongMatch: false,
+      }))
+        answer += chunk;
+    }, /missing_terminal/);
+    assert.equal(answer, "Partial response");
+    assert.equal(calls, 1);
+  } finally {
+    globalThis.fetch = original;
+    for (const key of [
+      "AI_PROVIDER",
+      "OPENAI_API_KEY",
+      "OPENAI_MODEL",
+      "AI_ENABLE_FALLBACK",
+    ])
+      if (old[key] === undefined) delete process.env[key];
+      else process.env[key] = old[key];
   }
 });

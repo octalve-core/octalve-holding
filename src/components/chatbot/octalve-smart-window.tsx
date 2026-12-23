@@ -571,43 +571,85 @@ function renderParagraph(
 }
 
 function renderBody(body: string, onNavigate?: NavigateHandler) {
-  const blocks = body
-    .split(/\n{2,}/)
-    .map((block) => block.trim())
-    .filter(Boolean);
+  type Block =
+    | { kind: "paragraph"; lines: string[] }
+    | { kind: "heading"; text: string }
+    | {
+        kind: "ordered" | "bullet";
+        items: { text: string; indent: number; number?: number }[];
+      };
+  const blocks: Block[] = [];
+  let separated = true;
+  for (const line of body.split("\n")) {
+    if (!line.trim()) {
+      separated = true;
+      continue;
+    }
+    const heading = /^\s*#{1,6}\s+(.+)$/.exec(line);
+    if (heading) {
+      blocks.push({ kind: "heading", text: heading[1].replace(/\s+#+$/, "") });
+      separated = true;
+      continue;
+    }
+    const previous = separated ? undefined : blocks.at(-1);
+    const item = /^(\s*)([-*+•]|\d+[.)])\s+(.+)$/.exec(line);
+    if (item) {
+      const kind = /^\d/.test(item[2]) ? "ordered" : "bullet";
+      const entry = {
+        text: item[3],
+        indent: Math.min(
+          2,
+          Math.floor(item[1].replace(/\t/g, "    ").length / 2),
+        ),
+        number: kind === "ordered" ? Number.parseInt(item[2], 10) : undefined,
+      };
+      if (previous?.kind === kind) previous.items.push(entry);
+      else blocks.push({ kind, items: [entry] });
+    } else {
+      if (previous?.kind === "paragraph") previous.lines.push(line);
+      else blocks.push({ kind: "paragraph", lines: [line] });
+    }
+    separated = false;
+  }
 
   return (
     <div className="space-y-3">
-      {blocks.map((block, blockIndex) => {
-        const lines = block
-          .split("\n")
-          .map((line) => line.trim())
-          .filter(Boolean);
-
-        const isBulletList =
-          lines.length > 1 &&
-          lines.every((line) => /^(-|•|\d+\.)\s+/.test(line));
-
-        if (isBulletList) {
+      {blocks.map((block, index) => {
+        if (block.kind === "heading")
           return (
-            <ul
-              key={`list-${blockIndex}`}
-              className="list-disc space-y-1 break-words pl-5 text-sm leading-6 text-[#F4F7FB] [overflow-wrap:anywhere] sm:text-base"
+            <h3
+              key={index}
+              className="break-words text-base font-semibold leading-6 text-white [overflow-wrap:anywhere]"
             >
-              {lines.map((line, lineIndex) => (
-                <li key={`li-${blockIndex}-${lineIndex}`}>
-                  {renderInlineMarkdown(
-                    line.replace(/^(-|•|\d+\.)\s+/, ""),
-                    `li-${blockIndex}-${lineIndex}`,
-                    onNavigate,
-                  )}
-                </li>
-              ))}
-            </ul>
+              {renderInlineMarkdown(block.text, `heading-${index}`, onNavigate)}
+            </h3>
           );
-        }
-
-        return renderParagraph(block, `paragraph-${blockIndex}`, onNavigate);
+        if (block.kind === "paragraph")
+          return renderParagraph(
+            block.lines.join("\n"),
+            `paragraph-${index}`,
+            onNavigate,
+          );
+        const List = block.kind === "ordered" ? "ol" : "ul";
+        return (
+          <List
+            key={index}
+            start={
+              block.kind === "ordered" ? block.items[0]?.number : undefined
+            }
+            className={`${block.kind === "ordered" ? "list-decimal" : "list-disc"} space-y-1 break-words pl-5 text-sm leading-6 text-[#F4F7FB] [overflow-wrap:anywhere]`}
+          >
+            {block.items.map((item, i) => (
+              <li key={i} style={{ marginLeft: item.indent * 12 }}>
+                {renderInlineMarkdown(
+                  item.text,
+                  `li-${index}-${i}`,
+                  onNavigate,
+                )}
+              </li>
+            ))}
+          </List>
+        );
       })}
     </div>
   );

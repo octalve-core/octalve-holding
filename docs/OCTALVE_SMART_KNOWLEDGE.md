@@ -38,3 +38,11 @@ Phase 06 gate: Workspace admin console for knowledge approvals, ticket queue, re
 ## Rollback
 
 Revert the release commit through a new PR if necessary. There are no data migrations or irreversible customer changes. The prior Phase 01 widget and live crawler will be restored by reverting the code. Verify package cards and streamed chat after rollback.
+
+## Production verification follow-up — 23 December 2026
+
+After deploying the knowledge foundation, a live founder question completed correctly and linked to the official leadership profile. A live request to compare Lab website packages produced correct prices but ended in a partial-response state. The UI correctly marked it incomplete; the visible response alone could not identify the provider's precise terminal cause.
+
+The follow-up release renders simple comparisons and catalogue lists directly from the approved Lab, Leap and Suite data, without relying on generated completion. The default per-call output budget is 4,096 tokens (provider environment overrides remain respected, within 128–8,192). A confirmed provider output-token limit can resume in the same answer, with at most two continuation requests under the existing total route deadline; exact repeated suffixes are trimmed. Transport errors, safety stops, and exhausted deadlines are never represented as completed answers. Safe failure categories are recorded without message content, provider secrets or raw error messages. Long arbitrary answers remain bounded by provider and function limits; a true transport outage may still require Retry.
+
+The widget now renders standard Markdown headings, ordered and unordered lists, including asterisk bullets. Workspace's model card links directly to the HTTPS portal; the legacy /models/workspace route redirects safely. Public Nigeria and UK contact details are sourced from the current public contact/footer information. The regression suite now includes deterministic catalogue comparisons, output-limit continuation for both providers, and refusing to report an interrupted transport as successful.
