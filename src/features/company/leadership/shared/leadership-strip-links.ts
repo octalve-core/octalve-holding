@@ -1,3 +1,5 @@
+import { founderProfile } from "../profiles";
+
 export type LeadershipStripItem = {
   label: string;
   href: string;
@@ -9,7 +11,7 @@ export const leadershipStripLinks: LeadershipStripItem[] = [
     href: "/leadership",
   },
   {
-    label: "Olamide Ismail",
+    label: founderProfile.name,
     href: "/leadership/olamide-ismail",
   },
   {

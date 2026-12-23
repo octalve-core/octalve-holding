@@ -544,3 +544,22 @@ test("resumed headings retain the missing Markdown line break and emphasis closu
       else process.env[key] = old[key];
   }
 });
+
+test("founder knowledge includes the professional details published on the leadership page", () => {
+  const founder = PUBLIC_KNOWLEDGE.find(
+    (doc) => doc.id === "leader-olamide-ismail",
+  );
+  assert.ok(founder);
+  assert.equal(founder.url, "https://octalve.com/leadership/olamide-ismail");
+  for (const value of [
+    "Ismail Aminullahi Olamide",
+    "Federal University of Technology, Akure",
+    "Google Project Management Certificate",
+    "Aspire Institute",
+    "IAMimpact Foundation",
+    "Youths Impact Centre Africa",
+    "ADAB Scholars’ Academy",
+  ]) {
+    assert.ok(founder.text.includes(value), value);
+  }
+});
