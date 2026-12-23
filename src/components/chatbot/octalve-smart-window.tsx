@@ -1,5 +1,8 @@
 "use client";
 
+import { SmartFeedback } from "./smart-feedback";
+import { SmartHandoff } from "./smart-handoff";
+
 import { createPortal } from "react-dom";
 import { usePathname, useRouter } from "next/navigation";
 import { Minus, Maximize2, Minimize2, Headset, RotateCcw } from "lucide-react";
@@ -902,6 +905,9 @@ function AssistantBubble({
             </button>
           </div>
         )}
+      {message.state === "complete" && message.feedbackToken && (
+        <SmartFeedback token={message.feedbackToken} />
+      )}
       {!!message.content &&
         message.id !== 1 &&
         message.state !== "streaming" && (
@@ -1279,6 +1285,7 @@ export default function OctalveSmartWindow() {
             Contact support
           </button>
         </div>
+        <SmartHandoff />
       </div>
     </aside>,
     document.body,

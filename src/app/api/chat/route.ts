@@ -10,6 +10,8 @@ import {
   supportCta,
 } from "../../../lib/ai/retrieve";
 
+import { feedbackToken } from "../../../lib/ai/workspace";
+
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -125,7 +127,10 @@ export async function POST(request: NextRequest) {
         let wroteAnyText = false;
         try {
           send("status", { phase: "retrieving" });
-          const retrieval = await retrieveWebsiteContext(retrievalQuery);
+          const retrieval = await retrieveWebsiteContext(
+            retrievalQuery,
+            signal,
+          );
           if (signal.aborted) throw new Error("Request cancelled");
           send("meta", {
             sources: retrieval.sources,
@@ -164,7 +169,7 @@ export async function POST(request: NextRequest) {
               send("delta", { text: chunk });
             }
           if (!wroteAnyText) throw new Error("No text returned");
-          send("done", { ok: true });
+          send("done", { ok: true, feedbackToken: feedbackToken() });
         } catch (error) {
           if (canWrite()) {
             console.warn("[api/chat] AI response incomplete", {

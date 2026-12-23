@@ -146,3 +146,22 @@ retrieval baseline and role-safe provider messages implemented. Review
 [OCTALVE_SMART_KNOWLEDGE.md](OCTALVE_SMART_KNOWLEDGE.md) for exact coverage,
 tests, constraints, and remaining gates. Embeddings, managed vector index,
 authenticated tools, support ticketing, learning and dashboard are not live.
+
+## Consolidated phases 03–05 — staging implementation
+
+Companion Workspace release: `docs/SMART_PHASE_03_05_RELEASE.md`.
+This code adds version-matched public embeddings (exact cosine retrieval, guarded
+rank fusion, lexical fallback); a secure server-only Workspace gateway; consented
+one-use category-only support handoff; signed, anonymous answer feedback; and
+a Workspace support inbox and independent knowledge review. It intentionally
+does not transfer transcripts or let generated answers mutate customer records.
+The first semantic release is opt-in and conservative; calibrate on real evaluation
+cases before activating. Index the exact catalogue from the deploying commit
+with `node scripts/smart-index.mjs` (dry run) and `--apply` only on an approved
+target. Offline `scripts/smart-evaluate.py` computes Recall@5, MRR and abstention
+from labelled JSONL without customer data. Production migration, real provider
+and full Workspace integration/authorization tests, the 200-case multilingual
+benchmark, and activation are release gates, not implied by this commit.
+Explicit feedback is associated with the public corpus version, not user identity
+or chat content. Approved knowledge proposals require a reviewed source PR and
+a new index version. No automatic model retraining or Vercel-specific storage.

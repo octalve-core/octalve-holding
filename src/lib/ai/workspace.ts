@@ -1,0 +1,217 @@
+import {
+  createHash,
+  createHmac,
+  randomUUID,
+  timingSafeEqual,
+} from "node:crypto";
+import { PUBLIC_KNOWLEDGE } from "./knowledge/catalog";
+
+export const EMBEDDING_MODEL = "text-embedding-3-small";
+export const DIMENSIONS = 768;
+export const corpusVersion = createHash("sha256")
+  .update(
+    JSON.stringify([
+      EMBEDDING_MODEL,
+      DIMENSIONS,
+      [...PUBLIC_KNOWLEDGE].sort((a, b) => a.id.localeCompare(b.id)),
+    ]),
+  )
+  .digest("hex");
+
+export function gatewayEnabled() {
+  return (
+    process.env.SMART_WORKSPACE_ENABLED === "true" &&
+    !!process.env.SMART_WORKSPACE_SERVICE_TOKEN &&
+    process.env.SMART_WORKSPACE_SERVICE_TOKEN.length >= 32
+  );
+}
+
+export async function workspaceRequest(
+  action: string,
+  payload: object,
+  options: { signal?: AbortSignal; index?: boolean } = {},
+) {
+  const origin = new URL(
+    process.env.SMART_WORKSPACE_URL || "https://workspace.octalve.com",
+  );
+  if (origin.protocol !== "https:" || origin.username || origin.password)
+    throw new Error("Invalid Workspace origin");
+  const token = options.index
+    ? process.env.SMART_WORKSPACE_INDEX_TOKEN
+    : process.env.SMART_WORKSPACE_SERVICE_TOKEN;
+  if (!token || token.length < 32) throw new Error("Workspace unavailable");
+  const deadline = AbortSignal.timeout(options.index ? 90_000 : 4000);
+  const response = await fetch(new URL("/api/smart/internal", origin), {
+    method: "POST",
+    redirect: "error",
+    cache: "no-store",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ action, ...payload }),
+    signal: options.signal
+      ? AbortSignal.any([options.signal, deadline])
+      : deadline,
+  });
+  if (!response.ok) throw new Error("Workspace request failed");
+  return response.json();
+}
+
+export function validVector(value: unknown): value is number[] {
+  return (
+    Array.isArray(value) &&
+    value.length === DIMENSIONS &&
+    value.every(
+      (v) => typeof v === "number" && Number.isFinite(v) && Math.abs(v) <= 1,
+    ) &&
+    value.some((v) => v !== 0)
+  );
+}
+
+export async function embed(
+  input: string[],
+  signal?: AbortSignal,
+): Promise<number[][]> {
+  const key = process.env.SMART_EMBEDDING_API_KEY || process.env.OPENAI_API_KEY;
+  if (!key) throw new Error("Embedding provider unavailable");
+  const timeout = AbortSignal.timeout(input.length > 1 ? 60_000 : 2500);
+  const result = await fetch("https://api.openai.com/v1/embeddings", {
+    method: "POST",
+    redirect: "error",
+    cache: "no-store",
+    headers: {
+      Authorization: `Bearer ${key}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      model: EMBEDDING_MODEL,
+      dimensions: DIMENSIONS,
+      input,
+    }),
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  });
+  if (!result.ok) throw new Error("Embedding provider failed");
+  const data = (await result.json()).data;
+  if (!Array.isArray(data) || data.length !== input.length)
+    throw new Error("Invalid embedding response");
+  const vectors: number[][] = [];
+  for (const entry of data) {
+    if (
+      !Number.isInteger(entry.index) ||
+      entry.index < 0 ||
+      entry.index >= input.length ||
+      vectors[entry.index] ||
+      !validVector(entry.embedding)
+    )
+      throw new Error("Invalid embedding");
+    vectors[entry.index] = entry.embedding;
+  }
+  return vectors;
+}
+
+export function mayEmbed(query: string) {
+  // Do not forward identifiable or account-specific text to embedding providers.
+  return (
+    query.length <= 600 &&
+    !/@|\d[\d\s()+-]{7,}\d|\b(password|secret|token|api.?key|invoice|refund|account|payment|ticket|my project|our project|project status|order|credentials)\b/i.test(
+      query,
+    )
+  );
+}
+
+export type SemanticHit = { id: string; score: number };
+export async function semanticSearch(
+  query: string,
+  signal?: AbortSignal,
+): Promise<SemanticHit[]> {
+  if (
+    !gatewayEnabled() ||
+    process.env.SMART_HYBRID_ENABLED !== "true" ||
+    !mayEmbed(query)
+  )
+    return [];
+  try {
+    const [vector] = await embed([query], signal);
+    const result = await workspaceRequest(
+      "search",
+      { version: corpusVersion, model: EMBEDDING_MODEL, vector },
+      { signal },
+    );
+    if (result.version !== corpusVersion || !Array.isArray(result.hits))
+      return [];
+    return result.hits
+      .filter(
+        (h: SemanticHit) =>
+          typeof h?.id === "string" &&
+          Number.isFinite(h.score) &&
+          h.score >= 0.55 &&
+          h.score <= 1,
+      )
+      .slice(0, 8);
+  } catch {
+    return []; // lexical retrieval remains authoritative during outages
+  }
+}
+
+export function feedbackToken() {
+  const key = process.env.SMART_FEEDBACK_SIGNING_KEY;
+  if (!gatewayEnabled() || !key || key.length < 32) return undefined;
+  const payload = `${randomUUID()}.${Date.now() + 24 * 60 * 60 * 1000}.${corpusVersion}`;
+  return (
+    payload + "." + createHmac("sha256", key).update(payload).digest("hex")
+  );
+}
+export function verifyFeedback(token: unknown) {
+  const key = process.env.SMART_FEEDBACK_SIGNING_KEY;
+  if (
+    !key ||
+    key.length < 32 ||
+    typeof token !== "string" ||
+    token.length > 200
+  )
+    return null;
+  const parts = token.split(".");
+  if (
+    parts.length !== 4 ||
+    !/^[a-f0-9-]{36}$/.test(parts[0]) ||
+    !/^\d{13}$/.test(parts[1]) ||
+    !/^[a-f0-9]{64}$/.test(parts[2]) ||
+    !/^[a-f0-9]{64}$/.test(parts[3]) ||
+    Number(parts[1]) <= Date.now()
+  )
+    return null;
+  const expected = createHmac("sha256", key)
+    .update(parts.slice(0, 3).join("."))
+    .digest();
+  if (!timingSafeEqual(expected, Buffer.from(parts[3], "hex"))) return null;
+  return { id: parts[0], version: parts[2] };
+}
+
+export async function readSmallRequest(request: Request) {
+  if (
+    request.headers.get("sec-fetch-site") === "cross-site" ||
+    (request.headers.has("origin") &&
+      request.headers.get("origin") !== new URL(request.url).origin)
+  )
+    throw new Error("Invalid origin");
+  const reader = request.body?.getReader();
+  if (!reader) throw new Error("Missing body");
+  let length = 0;
+  const chunks: Uint8Array[] = [];
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      length += value.byteLength;
+      if (length > 12000) {
+        await reader.cancel();
+        throw new Error("Request too large");
+      }
+      chunks.push(value);
+    }
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } finally {
+    reader.releaseLock();
+  }
+}

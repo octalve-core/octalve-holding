@@ -598,3 +598,91 @@ test("the previous founder URL has a permanent redirect to the canonical knowled
     !rules.some((rule) => rule.source === "/leadership/adedotun-idowu"),
   );
 });
+
+test("hybrid retrieval preserves deterministic facts and ignores stale index", async () => {
+  const { corpusVersion, mayEmbed, validVector } = require(
+    path.join(output, "lib/ai/workspace.js"),
+  );
+  assert.match(corpusVersion, /^[a-f0-9]{64}$/);
+  assert.equal(mayEmbed("my project status"), false);
+  assert.equal(mayEmbed("someone@example.com"), false);
+  assert.equal(validVector(Array(768).fill(0.1)), true);
+  assert.equal(validVector(Array(768).fill(NaN)), false);
+  const original = globalThis.fetch;
+  const keys = [
+    "SMART_WORKSPACE_ENABLED",
+    "SMART_HYBRID_ENABLED",
+    "SMART_WORKSPACE_SERVICE_TOKEN",
+    "SMART_EMBEDDING_API_KEY",
+  ];
+  const prior = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  Object.assign(process.env, {
+    SMART_WORKSPACE_ENABLED: "true",
+    SMART_HYBRID_ENABLED: "true",
+    SMART_WORKSPACE_SERVICE_TOKEN: "x".repeat(32),
+    SMART_EMBEDDING_API_KEY: "test",
+  });
+  let calls = 0;
+  globalThis.fetch = async (url) => {
+    calls++;
+    return new Response(
+      JSON.stringify(
+        String(url).includes("embeddings")
+          ? { data: [{ index: 0, embedding: Array(768).fill(0.1) }] }
+          : { version: "stale", hits: [{ id: "model-lab", score: 0.9 }] },
+      ),
+    );
+  };
+  try {
+    const exact = await retrieveWebsiteContext(
+      "Who is the founder of Octalve?",
+    );
+    assert.ok(exact.documents[0].id.startsWith("leader-"));
+    assert.equal(calls, 0);
+    const query = "zangolunagba";
+    assert.deepEqual(
+      (await retrieveWebsiteContext(query)).documents,
+      rankKnowledge(query).map((r) => r.doc),
+    );
+    assert.equal(calls, 2);
+  } finally {
+    globalThis.fetch = original;
+    for (const k of keys)
+      if (prior[k] === undefined) delete process.env[k];
+      else process.env[k] = prior[k];
+  }
+});
+
+test("feedback tokens are signed, expire and contain no message content", () => {
+  const { feedbackToken, verifyFeedback } = require(
+    path.join(output, "lib/ai/workspace.js"),
+  );
+  const keys = [
+    "SMART_WORKSPACE_ENABLED",
+    "SMART_WORKSPACE_SERVICE_TOKEN",
+    "SMART_FEEDBACK_SIGNING_KEY",
+  ];
+  const prior = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  Object.assign(process.env, {
+    SMART_WORKSPACE_ENABLED: "true",
+    SMART_WORKSPACE_SERVICE_TOKEN: "a".repeat(32),
+    SMART_FEEDBACK_SIGNING_KEY: "b".repeat(32),
+  });
+  try {
+    const token = feedbackToken();
+    assert.ok(token);
+    assert.deepEqual(Object.keys(verifyFeedback(token)).sort(), [
+      "id",
+      "version",
+    ]);
+    assert.equal(
+      verifyFeedback(token.slice(0, -1) + (token.endsWith("a") ? "b" : "a")),
+      null,
+    );
+    assert.equal(verifyFeedback("bad"), null);
+  } finally {
+    for (const k of keys)
+      if (prior[k] === undefined) delete process.env[k];
+      else process.env[k] = prior[k];
+  }
+});
