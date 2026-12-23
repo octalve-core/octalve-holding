@@ -261,6 +261,7 @@ export async function retrieveWebsiteContext(
   signal?: AbortSignal,
   onMetric?: MetricSink,
   policy?: RuntimePolicy | null,
+  strictSemantic = false,
 ) {
   let hybridUsed = false;
   let ranked = rankKnowledge(query);
@@ -271,7 +272,7 @@ export async function retrieveWebsiteContext(
       normalize(query),
     )
   ) {
-    const semantic = await semanticSearch(query, signal, onMetric, policy);
+    const semantic = await semanticSearch(query, signal, onMetric, policy, strictSemantic);
 
     const scores = new Map(
       ranked.map((r, i) => [r.doc.id, { ...r, fusion: 1 / (60 + i + 1) }]),
