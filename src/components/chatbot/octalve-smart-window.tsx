@@ -478,7 +478,7 @@ function renderInlineMarkdown(
   onNavigate?: NavigateHandler,
 ) {
   const nodes: ReactNode[] = [];
-  const regex = /(\[([^\]]+)\]\(([^)]+)\)|\*\*([^*]+)\*\*)/g;
+  const regex = /(\[([^\]]+)\]\(([^)]+)\)|\*\*([^*]+)\*\*|\*([^*\n]+)\*)/g;
 
   let lastIndex = 0;
   let match: RegExpExecArray | null = regex.exec(text);
@@ -530,6 +530,12 @@ function renderInlineMarkdown(
         >
           {match[4]}
         </strong>,
+      );
+    } else if (match[5]) {
+      nodes.push(
+        <em key={`${keyPrefix}-italic-${match.index}`} className="italic">
+          {match[5]}
+        </em>,
       );
     }
 

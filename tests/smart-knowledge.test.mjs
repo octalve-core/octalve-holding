@@ -492,3 +492,55 @@ test("transport loss is never falsely completed or retried after partial text", 
       else process.env[key] = old[key];
   }
 });
+
+test("resumed headings retain the missing Markdown line break and emphasis closure", async () => {
+  const original = globalThis.fetch;
+  const old = { ...process.env };
+  process.env.AI_PROVIDER = "gemini";
+  process.env.GEMINI_API_KEY = "fixture";
+  process.env.GEMINI_MODEL = "fixture";
+  process.env.AI_ENABLE_FALLBACK = "false";
+  let calls = 0;
+  globalThis.fetch = async () =>
+    frames({
+      candidates: [
+        {
+          content: {
+            parts: [
+              {
+                text:
+                  ++calls === 1
+                    ? "Lab provides a *digital presence"
+                    : "### Next steps\nAll complete.",
+              },
+            ],
+          },
+          finishReason: calls === 1 ? "MAX_TOKENS" : "STOP",
+        },
+      ],
+    });
+  try {
+    let answer = "";
+    for await (const chunk of generateAnswerStream({
+      messages: [{ role: "user", content: "Explain Lab" }],
+      context: "",
+      strongMatch: true,
+    }))
+      answer += chunk;
+    assert.equal(
+      answer,
+      "Lab provides a *digital presence*\n\n### Next steps\nAll complete.",
+    );
+    assert.equal(calls, 2);
+  } finally {
+    globalThis.fetch = original;
+    for (const key of [
+      "AI_PROVIDER",
+      "GEMINI_API_KEY",
+      "GEMINI_MODEL",
+      "AI_ENABLE_FALLBACK",
+    ])
+      if (old[key] === undefined) delete process.env[key];
+      else process.env[key] = old[key];
+  }
+});

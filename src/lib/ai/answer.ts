@@ -406,6 +406,26 @@ function removeRepeatedSuffix(previous: string, next: string) {
   return next;
 }
 
+/** A resumed model may start a new heading without emitting the missing
+ * Markdown delimiter or newline from its previous token-limited turn. */
+function continuationText(previous: string, next: string) {
+  const remainder = removeRepeatedSuffix(previous, next);
+  if (
+    !remainder ||
+    !previous ||
+    previous.endsWith("\n") ||
+    !/^\s*#{1,6}\s+/.test(remainder)
+  )
+    return remainder;
+  const line = previous.slice(previous.lastIndexOf("\n") + 1);
+  const markers = line.match(/\*{1,2}/g) ?? [];
+  const italic = markers.filter((marker) => marker === "*").length % 2;
+  const bold = markers.filter((marker) => marker === "**").length % 2;
+  return (
+    (italic ? "*" : "") + (bold ? "**" : "") + "\n\n" + remainder.trimStart()
+  );
+}
+
 async function* streamWithContinuation(
   handler: ReturnType<typeof getProviderHandler>,
   input: GenerateAnswerInput,
@@ -425,7 +445,7 @@ async function* streamWithContinuation(
         if (buffering) {
           prefix += chunk;
           if (prefix.length < 400) continue;
-          const rest = removeRepeatedSuffix(output, prefix);
+          const rest = continuationText(output, prefix);
           prefix = "";
           buffering = false;
           if (rest) {
@@ -438,7 +458,7 @@ async function* streamWithContinuation(
         }
       }
       if (prefix) {
-        const rest = removeRepeatedSuffix(output, prefix);
+        const rest = continuationText(output, prefix);
         if (rest) {
           output += rest;
           yield rest;
@@ -450,7 +470,7 @@ async function* streamWithContinuation(
       return;
     } catch (error) {
       if (prefix) {
-        const rest = removeRepeatedSuffix(output, prefix);
+        const rest = continuationText(output, prefix);
         if (rest) {
           output += rest;
           yield rest;
