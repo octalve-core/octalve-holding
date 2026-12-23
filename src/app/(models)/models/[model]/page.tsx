@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 
 import { MODEL_CONFIGS } from "@/data/models";
 import { renderModelPage } from "@/lib/models/render-model-page";
@@ -12,6 +12,7 @@ type ModelPageProps = {
 
 export async function generateMetadata({ params }: ModelPageProps) {
   const { model } = await params;
+  if (model === "workspace") return { title: "Octalve Workspace" };
   const config = MODEL_CONFIGS[model as ModelSlug];
 
   if (!config) {
@@ -29,6 +30,7 @@ export async function generateMetadata({ params }: ModelPageProps) {
 
 export default async function ModelPage({ params }: ModelPageProps) {
   const { model } = await params;
+  if (model === "workspace") permanentRedirect("https://workspace.octalve.com");
   const config = MODEL_CONFIGS[model as ModelSlug];
 
   if (!config) {

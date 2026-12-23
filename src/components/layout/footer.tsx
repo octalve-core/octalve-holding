@@ -566,7 +566,7 @@ const models: FooterItem[] = [
   },
   {
     label: "Octalve Workspace",
-    href: "http://workspace.octalve.com/",
+    href: "https://workspace.octalve.com/",
     labels: [{ text: "Workspace", tone: "workspace" }],
   },
 ];

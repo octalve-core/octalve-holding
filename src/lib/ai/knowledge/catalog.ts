@@ -29,6 +29,9 @@ export type PublicDocument = {
   aliases: string[];
   text: string;
   price?: string;
+  summary?: string;
+  turnaround?: string;
+  highlights?: string[];
   visibility: "public";
   source: string;
 };
@@ -114,6 +117,8 @@ const company: DocumentInput[] = [
       "talk to a human",
       "human agent",
       "contact number",
+      "uk contact",
+      "uk phone number",
       "office address",
       "office location",
       "where is octalve",
@@ -123,8 +128,9 @@ const company: DocumentInput[] = [
       "speak to someone",
       "complaint",
     ],
-    text: "Official contact: +234 807 345 9090 and info@octalve.com. Published office address: Anafaraa Plaza, Behind MIB, 1st Avenue, Gwarimpa, Abuja. The contact page is the direct route to Octalve's human team. The public Smart assistant cannot actually transfer a live chat, submit a support ticket, access customer data, confirm payment, or guarantee a reply time. Do not share credentials, OTPs, payment card details or confidential project files with the public assistant.",
-    source: "src/features/contact/components/contact-hero.tsx",
+    text: "Official Nigeria contact: +234 807 345 9090 and info@octalve.com. Official UK contact: +44 7413 753552 and uk@octalve.com. Published office address: Anafaraa Plaza, Behind MIB, 1st Avenue, Gwarimpa, Abuja. The contact page is the direct route to Octalve's human team. The public Smart assistant cannot actually transfer a live chat, submit a support ticket, access customer data, confirm payment, or guarantee a reply time. Do not share credentials, OTPs, payment card details or confidential project files with the public assistant.",
+    source:
+      "src/features/contact/components/contact-hero.tsx; src/components/layout/footer.tsx",
   },
   {
     id: "portfolio",
@@ -284,6 +290,9 @@ const packages: DocumentInput[] = [
       p.name.replace(/advance /i, "advanced "),
     ],
     price: p.investment,
+    summary: p.summary,
+    turnaround: p.delivery,
+    highlights: p.highlights,
     text: [
       `Octalve Lab — ${p.name}. Category: ${p.category}. Published investment: ${p.investment}. Typical turnaround: ${p.delivery}.`,
       p.summary,
@@ -304,6 +313,8 @@ const packages: DocumentInput[] = [
         ? ["leap basic", "basic registration", "basic package"]
         : [p.name, `leap ${p.name}`],
     price: p.price,
+    summary: p.summary,
+    highlights: p.highlights,
     text: [
       `Octalve Leap — ${p.name}. Category: ${p.category}. Published price: ${p.price}.`,
       p.summary,
@@ -331,6 +342,7 @@ const packages: DocumentInput[] = [
     model: "suite",
     aliases: [p.name],
     price: `${naira(p.price)} (${p.periodLabel})`,
+    summary: p.shortDescription,
     text: `${p.name}. Published price: ${naira(p.price)} (${p.periodLabel}). ${p.shortDescription}\nIncluded items: ${pricingSections.flatMap((s) => s.rows.filter((r) => r[p.key]).map((r) => r.label)).join("; ")}.`,
     source: "src/features/models/suite-pricing/pricing-data.ts",
   })),
