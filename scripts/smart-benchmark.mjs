@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { createHash, randomUUID } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { releaseTarget, verifyIndexTarget } from "./smart-release-target.mjs";
 const require = createRequire(import.meta.url),
   root = fileURLToPath(new URL("..", import.meta.url));
 const out = mkdtempSync(path.join(root, ".smart-benchmark-"));
@@ -38,7 +39,7 @@ try {
   const { retrieveWebsiteContext } = require(
     path.join(out, "lib/ai/retrieve.js"),
   );
-  const { corpusVersion, workspaceRequest } = require(
+  const { corpusVersion, EMBEDDING_MODEL, workspaceRequest } = require(
     path.join(out, "lib/ai/workspace.js"),
   );
   process.env.SMART_HYBRID_ENABLED = hybrid ? "true" : "false";
@@ -54,6 +55,14 @@ try {
     throw new Error(
       "Hybrid benchmark requires isolated indexed Workspace and embedding credentials",
     );
+  if (hybrid || upload) {
+    const { stage } = releaseTarget();
+    await verifyIndexTarget(workspaceRequest, {
+      stage, version: corpusVersion, model: EMBEDDING_MODEL,
+      count: PUBLIC_KNOWLEDGE.filter(d => d.visibility === "public").length,
+    });
+    if (hybrid && stage !== "staging") throw new Error("Hybrid benchmark must run in isolated staging");
+  }
   const curated = JSON.parse(
     readFileSync(path.join(root, "scripts/smart-benchmark-cases.json"), "utf8"),
   );
@@ -80,7 +89,7 @@ try {
     .digest("hex");
   const rows = [];
   for (const c of cases) {
-    const result = await retrieveWebsiteContext(c.query);
+    const result = await retrieveWebsiteContext(c.query, undefined, undefined, undefined, hybrid);
     const ids = result.documents.slice(0, 5).map((d) => d.id);
     const found = c.expected.filter((id) => ids.includes(id));
     const first = ids.findIndex((id) => c.expected.includes(id));
@@ -130,7 +139,7 @@ try {
   console.log(JSON.stringify(report, null, 2));
   if (process.argv.includes("--write-report"))
     writeFileSync(
-      path.join(root, "docs/SMART_BENCHMARK_BASELINE.json"),
+      path.join(root, hybrid ? "docs/SMART_BENCHMARK_HYBRID.json" : "docs/SMART_BENCHMARK_BASELINE.json"),
       JSON.stringify(report, null, 2) + "\n",
     );
   if (upload) {

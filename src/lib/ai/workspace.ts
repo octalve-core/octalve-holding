@@ -153,6 +153,7 @@ export async function semanticSearch(
   signal?: AbortSignal,
   onMetric?: MetricSink,
   policy?: RuntimePolicy | null,
+  strict = false,
 ): Promise<SemanticHit[]> {
   if (
     !gatewayEnabled() ||
@@ -169,8 +170,10 @@ export async function semanticSearch(
       { version: corpusVersion, model: EMBEDDING_MODEL, vector },
       { signal },
     );
-    if (result.version !== corpusVersion || !Array.isArray(result.hits))
+    if (result.version !== corpusVersion || !Array.isArray(result.hits) || !result.hits.length) {
+      if (strict) throw new Error("Semantic index is missing or mismatched");
       return [];
+    }
     return result.hits
       .filter(
         (h: SemanticHit) =>
@@ -181,6 +184,7 @@ export async function semanticSearch(
       )
       .slice(0, 8);
   } catch {
+    if (strict) throw new Error("Semantic benchmark request failed");
     return []; // lexical retrieval remains authoritative during outages
   }
 }
