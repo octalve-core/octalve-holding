@@ -598,3 +598,152 @@ test("the previous founder URL has a permanent redirect to the canonical knowled
     !rules.some((rule) => rule.source === "/leadership/adedotun-idowu"),
   );
 });
+
+test("hybrid retrieval preserves deterministic facts and ignores stale index", async () => {
+  const { corpusVersion, mayEmbed, validVector } = require(
+    path.join(output, "lib/ai/workspace.js"),
+  );
+  assert.match(corpusVersion, /^[a-f0-9]{64}$/);
+  assert.equal(mayEmbed("my project status"), false);
+  assert.equal(mayEmbed("someone@example.com"), false);
+  assert.equal(validVector(Array(768).fill(0.1)), true);
+  assert.equal(validVector(Array(768).fill(NaN)), false);
+  const original = globalThis.fetch;
+  const keys = [
+    "SMART_WORKSPACE_ENABLED",
+    "SMART_HYBRID_ENABLED",
+    "SMART_WORKSPACE_SERVICE_TOKEN",
+    "SMART_EMBEDDING_API_KEY",
+  ];
+  const prior = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  Object.assign(process.env, {
+    SMART_WORKSPACE_ENABLED: "true",
+    SMART_HYBRID_ENABLED: "true",
+    SMART_WORKSPACE_SERVICE_TOKEN: "x".repeat(32),
+    SMART_EMBEDDING_API_KEY: "test",
+  });
+  let calls = 0;
+  globalThis.fetch = async (url) => {
+    calls++;
+    return new Response(
+      JSON.stringify(
+        String(url).includes("embeddings")
+          ? { data: [{ index: 0, embedding: Array(768).fill(0.1) }] }
+          : { version: "stale", hits: [{ id: "model-lab", score: 0.9 }] },
+      ),
+    );
+  };
+  try {
+    const exact = await retrieveWebsiteContext(
+      "Who is the founder of Octalve?",
+    );
+    assert.ok(exact.documents[0].id.startsWith("leader-"));
+    assert.equal(calls, 0);
+    const query = "zangolunagba";
+    assert.deepEqual(
+      (await retrieveWebsiteContext(query)).documents,
+      rankKnowledge(query).map((r) => r.doc),
+    );
+    assert.equal(calls, 2);
+  } finally {
+    globalThis.fetch = original;
+    for (const k of keys)
+      if (prior[k] === undefined) delete process.env[k];
+      else process.env[k] = prior[k];
+  }
+});
+
+test("feedback tokens are signed, expire and contain no message content", () => {
+  const { feedbackToken, verifyFeedback } = require(
+    path.join(output, "lib/ai/workspace.js"),
+  );
+  const keys = [
+    "SMART_WORKSPACE_ENABLED",
+    "SMART_WORKSPACE_SERVICE_TOKEN",
+    "SMART_FEEDBACK_SIGNING_KEY",
+  ];
+  const prior = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  Object.assign(process.env, {
+    SMART_WORKSPACE_ENABLED: "true",
+    SMART_WORKSPACE_SERVICE_TOKEN: "a".repeat(32),
+    SMART_FEEDBACK_SIGNING_KEY: "b".repeat(32),
+  });
+  try {
+    const token = feedbackToken();
+    assert.ok(token);
+    assert.deepEqual(Object.keys(verifyFeedback(token)).sort(), [
+      "id",
+      "version",
+    ]);
+    assert.equal(
+      verifyFeedback(token.slice(0, -1) + (token.endsWith("a") ? "b" : "a")),
+      null,
+    );
+    assert.equal(verifyFeedback("bad"), null);
+  } finally {
+    for (const k of keys)
+      if (prior[k] === undefined) delete process.env[k];
+      else process.env[k] = prior[k];
+  }
+});
+
+test("multilingual public intents and English synonyms select authoritative documents", async () => {
+  for (const [q, id] of [
+    ["Ta ni olùdásílẹ̀ Octalve?", "leader-ismail-aminullahi-olamide"],
+    ["Yaya zan tuntubi Octalve?", "support"],
+    ["Comment suivre mon projet ?", "workspace"],
+    ["Where to host my website?", "model-cloud"],
+    ["Automate business processes", "model-one"],
+  ]) {
+    assert.ok(
+      (await retrieveWebsiteContext(q)).documents
+        .slice(0, 5)
+        .some((d) => d.id === id),
+      q,
+    );
+  }
+});
+
+test("provider metering records only numerical reported usage, not conversation", async () => {
+  const previous = globalThis.fetch;
+  const keys = [
+    "AI_PROVIDER",
+    "OPENAI_API_KEY",
+    "OPENAI_MODEL",
+    "AI_ENABLE_FALLBACK",
+  ];
+  const prior = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  Object.assign(process.env, {
+    AI_PROVIDER: "openai",
+    OPENAI_API_KEY: "test",
+    OPENAI_MODEL: "test-model",
+    AI_ENABLE_FALLBACK: "false",
+  });
+  const calls = [];
+  globalThis.fetch = async () =>
+    new Response(
+      'data: {"type":"response.output_text.delta","delta":"test answer"}\n\ndata: {"type":"response.completed","response":{"usage":{"input_tokens":30,"output_tokens":10}}}\n\n',
+      { headers: { "content-type": "text/event-stream" } },
+    );
+  try {
+    let text = "";
+    for await (const c of generateAnswerStream({
+      messages: [{ role: "user", content: "private test prompt" }],
+      context: "",
+      strongMatch: false,
+      onMetric: (c) => calls.push(c),
+    }))
+      text += c;
+    assert.equal(text, "test answer");
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].inputTokens, 30);
+    assert.equal(calls[0].outputTokens, 10);
+    assert.equal(calls[0].outcome, "complete");
+    assert.ok(!JSON.stringify(calls).includes("private test prompt"));
+  } finally {
+    globalThis.fetch = previous;
+    for (const k of keys)
+      if (prior[k] === undefined) delete process.env[k];
+      else process.env[k] = prior[k];
+  }
+});

@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { after, NextRequest, NextResponse } from "next/server";
 import {
   generateAnswerStream,
   ProviderStreamError,
@@ -9,6 +9,16 @@ import {
   retrieveWebsiteContext,
   supportCta,
 } from "../../../lib/ai/retrieve";
+
+import { randomUUID } from "node:crypto";
+import { duration, type ProviderMetric } from "../../../lib/ai/telemetry";
+import {
+  feedbackToken,
+  gatewayEnabled,
+  workspaceRequest,
+  corpusVersion,
+  loadRuntimePolicy,
+} from "../../../lib/ai/workspace";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -111,6 +121,43 @@ export async function POST(request: NextRequest) {
     const deadline = AbortSignal.timeout(56_000);
     const signal = AbortSignal.any([abort.signal, request.signal, deadline]);
     let cancelled = false;
+    const record =
+      process.env.SMART_TELEMETRY_ENABLED === "true" && gatewayEnabled();
+    const start = performance.now();
+    const calls: ProviderMetric[] = [];
+    let outcome: "complete" | "partial" | "failed" | "cancelled" = "failed",
+      mode: "lexical" | "hybrid" | "unavailable" = "unavailable",
+      strongMatch = false,
+      directUsed = false,
+      retrievalMs = 0;
+    let elapsed = 0;
+    let finishMetrics: () => void = () => {};
+    if (record) {
+      const finished = new Promise<void>((resolve) => {
+        finishMetrics = resolve;
+      });
+      after(async () => {
+        await finished;
+        try {
+          await workspaceRequest("telemetry", {
+            id: randomUUID(),
+            version: corpusVersion,
+            outcome,
+            mode,
+            strongMatch,
+            direct: directUsed,
+            durationMs: elapsed,
+            retrievalMs,
+            calls,
+          });
+        } catch {
+          /* Observability must not change customer response. */
+        }
+      });
+    }
+    const onMetric = (m: ProviderMetric) => {
+      if (record && calls.length < 12) calls.push(m);
+    };
     const stream = new ReadableStream<Uint8Array>({
       async start(controller) {
         const canWrite = () =>
@@ -125,10 +172,21 @@ export async function POST(request: NextRequest) {
         let wroteAnyText = false;
         try {
           send("status", { phase: "retrieving" });
-          const retrieval = await retrieveWebsiteContext(retrievalQuery);
+          const retrievalStarted = performance.now();
+          const policy = await loadRuntimePolicy(signal);
+          const retrieval = await retrieveWebsiteContext(
+            retrievalQuery,
+            signal,
+            onMetric,
+            policy,
+          );
+          retrievalMs = duration(retrievalStarted);
+          mode = retrieval.retrievalMode;
+          strongMatch = retrieval.strongMatch;
           if (signal.aborted) throw new Error("Request cancelled");
           send("meta", {
             sources: retrieval.sources,
+            knowledgeVersion: retrieval.corpusVersion,
             mode: retrieval.strongMatch ? "website-first" : "fallback-guided",
             prompts:
               retrieval.documents[0]?.id === "workspace"
@@ -148,6 +206,7 @@ export async function POST(request: NextRequest) {
             retrieval.documents,
           );
           if (direct) {
+            directUsed = true;
             wroteAnyText = true;
             send("delta", { text: direct });
           } else
@@ -157,6 +216,8 @@ export async function POST(request: NextRequest) {
               strongMatch: retrieval.strongMatch,
               sources: retrieval.sources,
               signal,
+              onMetric,
+              policy,
             })) {
               if (signal.aborted) throw new Error("Request cancelled");
               if (!chunk) continue;
@@ -164,8 +225,15 @@ export async function POST(request: NextRequest) {
               send("delta", { text: chunk });
             }
           if (!wroteAnyText) throw new Error("No text returned");
-          send("done", { ok: true });
+          outcome = "complete";
+          send("done", { ok: true, feedbackToken: feedbackToken() });
         } catch (error) {
+          outcome =
+            cancelled || request.signal.aborted || abort.signal.aborted
+              ? "cancelled"
+              : wroteAnyText
+                ? "partial"
+                : "failed";
           if (canWrite()) {
             console.warn("[api/chat] AI response incomplete", {
               reason:
@@ -181,6 +249,8 @@ export async function POST(request: NextRequest) {
           }
         } finally {
           clearInterval(heartbeat);
+          elapsed = duration(start);
+          finishMetrics();
           if (!cancelled) {
             try {
               controller.close();

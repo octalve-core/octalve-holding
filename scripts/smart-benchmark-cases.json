@@ -1,0 +1,1536 @@
+[
+  {
+    "locale": "en",
+    "query": "Who is the founder of Octalve?",
+    "expected": [
+      "leader-ismail-aminullahi-olamide"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "Who founded Octalve?",
+    "expected": [
+      "leader-ismail-aminullahi-olamide"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "Who is the Octalve CEO?",
+    "expected": [
+      "leader-ismail-aminullahi-olamide"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Wane ne wanda ya kafa Octalve?",
+    "expected": [
+      "leader-ismail-aminullahi-olamide"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Waye ya kafa Octalve?",
+    "expected": [
+      "leader-ismail-aminullahi-olamide"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Wanene shugaban Octalve?",
+    "expected": [
+      "leader-ismail-aminullahi-olamide"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Ta ni olùdásílẹ̀ Octalve?",
+    "expected": [
+      "leader-ismail-aminullahi-olamide"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Ta ni oludasile Octalve?",
+    "expected": [
+      "leader-ismail-aminullahi-olamide"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Tani o da Octalve sile?",
+    "expected": [
+      "leader-ismail-aminullahi-olamide"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Qui a fondé Octalve ?",
+    "expected": [
+      "leader-ismail-aminullahi-olamide"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Qui est le fondateur d’Octalve ?",
+    "expected": [
+      "leader-ismail-aminullahi-olamide"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Qui dirige Octalve ?",
+    "expected": [
+      "leader-ismail-aminullahi-olamide"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "How can I contact Octalve?",
+    "expected": [
+      "support"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "I need to talk to a human",
+    "expected": [
+      "support"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "Which phone number can I call?",
+    "expected": [
+      "support"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Yaya zan tuntubi Octalve?",
+    "expected": [
+      "support"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Ina son magana da mutum",
+    "expected": [
+      "support"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Menene lambar waya?",
+    "expected": [
+      "support"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Bawo ni mo se le kan si Octalve?",
+    "expected": [
+      "support"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Mo fe ba eniyan soro",
+    "expected": [
+      "support"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Kini nomba foonu Octalve?",
+    "expected": [
+      "support"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Comment contacter Octalve ?",
+    "expected": [
+      "support"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Je veux parler à un conseiller",
+    "expected": [
+      "support"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Quel est le numéro de téléphone ?",
+    "expected": [
+      "support"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "Where do I track my project?",
+    "expected": [
+      "workspace"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "Check my project status",
+    "expected": [
+      "workspace"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "How do I access the client portal?",
+    "expected": [
+      "workspace"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Ina zan duba aikina?",
+    "expected": [
+      "workspace"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Yaya ci gaban aikina?",
+    "expected": [
+      "workspace"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Ta yaya zan shiga Workspace?",
+    "expected": [
+      "workspace"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Bawo ni mo se wo ise mi?",
+    "expected": [
+      "workspace"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Kini ipo ise mi?",
+    "expected": [
+      "workspace"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Mo fe wole si Workspace",
+    "expected": [
+      "workspace"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Comment suivre mon projet ?",
+    "expected": [
+      "workspace"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Quel est l’avancement de mon projet ?",
+    "expected": [
+      "workspace"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Comment accéder au portail client ?",
+    "expected": [
+      "workspace"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "What is Octalve?",
+    "expected": [
+      "company"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "What services does Octalve provide?",
+    "expected": [
+      "company"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "What does Octalve do?",
+    "expected": [
+      "company"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Menene Octalve?",
+    "expected": [
+      "company"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Me Octalve ke yi?",
+    "expected": [
+      "company"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Wadanne ayyukan Octalve ne?",
+    "expected": [
+      "company"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Kini Octalve?",
+    "expected": [
+      "company"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Kini Octalve n se?",
+    "expected": [
+      "company"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Kini awon ise Octalve?",
+    "expected": [
+      "company"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Qu’est-ce qu’Octalve ?",
+    "expected": [
+      "company"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Que fait Octalve ?",
+    "expected": [
+      "company"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Quels services propose Octalve ?",
+    "expected": [
+      "company"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "I need help with company registration",
+    "expected": [
+      "model-leap"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "What does Octalve Leap do?",
+    "expected": [
+      "model-leap"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "Can Octalve register my business?",
+    "expected": [
+      "model-leap"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Ina son rajistar kasuwanci",
+    "expected": [
+      "model-leap"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Ta yaya zan yi rijistar kamfani?",
+    "expected": [
+      "model-leap"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Ina neman taimako yin rijistar kamfani",
+    "expected": [
+      "model-leap"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Mo fe iforukosile owo",
+    "expected": [
+      "model-leap"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Bawo ni iforukosile ile ise?",
+    "expected": [
+      "model-leap"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Mo fe foruko sile fun ile ise",
+    "expected": [
+      "model-leap"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Aide pour l’immatriculation d’entreprise",
+    "expected": [
+      "model-leap"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Enregistrement d’entreprise",
+    "expected": [
+      "model-leap"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Création juridique d’entreprise",
+    "expected": [
+      "model-leap"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "What is Octalve Lab?",
+    "expected": [
+      "model-lab"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "I need website development",
+    "expected": [
+      "model-lab"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "Build a website for my business",
+    "expected": [
+      "model-lab"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Ina son gina gidan yanar gizo",
+    "expected": [
+      "model-lab"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Ina neman kirkirar gidan yanar gizo",
+    "expected": [
+      "model-lab"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Gina shafin yanar gizo",
+    "expected": [
+      "model-lab"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Mo fe ko oju opo weebu",
+    "expected": [
+      "model-lab"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Mo nilo ida oju opo weebu",
+    "expected": [
+      "model-lab"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Se oju opo weebu fun mi",
+    "expected": [
+      "model-lab"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Création de site web pour mon entreprise",
+    "expected": [
+      "model-lab"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Concevoir un site web professionnel",
+    "expected": [
+      "model-lab"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Développement web",
+    "expected": [
+      "model-lab"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "I need business strategy",
+    "expected": [
+      "model-consult"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "What is Octalve Consult?",
+    "expected": [
+      "model-consult"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "Strategic business consulting",
+    "expected": [
+      "model-consult"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Ina bukatar shawarar kasuwanci",
+    "expected": [
+      "model-consult"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Ina son dabarun kasuwanci",
+    "expected": [
+      "model-consult"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Ka ba ni shawarar kasuwanci",
+    "expected": [
+      "model-consult"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Mo nilo imoran isowo",
+    "expected": [
+      "model-consult"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Mo fe eto idagbasoke owo",
+    "expected": [
+      "model-consult"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Mo nilo imoran owo",
+    "expected": [
+      "model-consult"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Conseil en stratégie",
+    "expected": [
+      "model-consult"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Stratégie d’entreprise",
+    "expected": [
+      "model-consult"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Conseil aux entreprises",
+    "expected": [
+      "model-consult"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "What does Octalve Cloud offer?",
+    "expected": [
+      "model-cloud"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "Web hosting for my business",
+    "expected": [
+      "model-cloud"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "Where to host my website?",
+    "expected": [
+      "model-cloud"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Ina son masaukin yanar gizo",
+    "expected": [
+      "model-cloud"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Ina bukatar ajiye shafin yanar gizo",
+    "expected": [
+      "model-cloud"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Ina neman masaukin yanar gizo",
+    "expected": [
+      "model-cloud"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Mo nilo alejo gbigba oju opo weebu",
+    "expected": [
+      "model-cloud"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Mo fe gbigba oju opo weebu sile",
+    "expected": [
+      "model-cloud"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Alejo gbigba oju opo weebu",
+    "expected": [
+      "model-cloud"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Hébergement web",
+    "expected": [
+      "model-cloud"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Héberger un site professionnel",
+    "expected": [
+      "model-cloud"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Hébergement de site",
+    "expected": [
+      "model-cloud"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "Where can I buy digital products?",
+    "expected": [
+      "model-vault"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "What is Octalve Vault?",
+    "expected": [
+      "model-vault"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "Business templates and digital resources",
+    "expected": [
+      "model-vault"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Ina neman kayayyakin dijital",
+    "expected": [
+      "model-vault"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Ina son samfurin dijital",
+    "expected": [
+      "model-vault"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Ina zan samu kayayyakin dijital?",
+    "expected": [
+      "model-vault"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Mo fe ohun elo oni nomba",
+    "expected": [
+      "model-vault"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Nibo ni awon ohun elo oni nomba?",
+    "expected": [
+      "model-vault"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Mo nilo ohun elo oni nomba",
+    "expected": [
+      "model-vault"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Produits numériques pour les entreprises",
+    "expected": [
+      "model-vault"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Ressources numériques",
+    "expected": [
+      "model-vault"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Modèles numériques",
+    "expected": [
+      "model-vault"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "How does Octalve One work?",
+    "expected": [
+      "model-one"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "I want business automation",
+    "expected": [
+      "model-one"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "Automate business processes",
+    "expected": [
+      "model-one"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Ina son sarrafawa ta atomatik",
+    "expected": [
+      "model-one"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Tsarin kasuwanci ta atomatik",
+    "expected": [
+      "model-one"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Ina neman aikin kai tsaye",
+    "expected": [
+      "model-one"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Mo fe ise adaase",
+    "expected": [
+      "model-one"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Mo nilo eto ise adaase",
+    "expected": [
+      "model-one"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Mo fe ise laifowoyi",
+    "expected": [
+      "model-one"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Automatisation des processus",
+    "expected": [
+      "model-one"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Automatiser mon entreprise",
+    "expected": [
+      "model-one"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Logiciel d’automatisation",
+    "expected": [
+      "model-one"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "Show me previous work",
+    "expected": [
+      "portfolio"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "What projects have you done?",
+    "expected": [
+      "portfolio"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "Examples of client websites",
+    "expected": [
+      "portfolio"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Nuna ayyukan da kuka yi",
+    "expected": [
+      "portfolio"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Nuna ayyukan baya",
+    "expected": [
+      "portfolio"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Ina son misalan ayyukanku",
+    "expected": [
+      "portfolio"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Fi awon ise ti e ti se han mi",
+    "expected": [
+      "portfolio"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Fi awon ise tele han",
+    "expected": [
+      "portfolio"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Mo fe apeere awon ise",
+    "expected": [
+      "portfolio"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Projets précédents",
+    "expected": [
+      "portfolio"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Réalisations précédentes",
+    "expected": [
+      "portfolio"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Exemples de réalisations",
+    "expected": [
+      "portfolio"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "Who is on the leadership team?",
+    "expected": [
+      "leadership"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "Octalve leadership team",
+    "expected": [
+      "leadership"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "Who is on the management team?",
+    "expected": [
+      "leadership"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Wace ce kungiyar shugabanni?",
+    "expected": [
+      "leadership"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Su waye shugabannin Octalve?",
+    "expected": [
+      "leadership"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Ina son kungiyar shugabanni",
+    "expected": [
+      "leadership"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Ta ni egbe olori?",
+    "expected": [
+      "leadership"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Awon olori Octalve",
+    "expected": [
+      "leadership"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Mo fe mo egbe olori",
+    "expected": [
+      "leadership"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Qui compose l’équipe dirigeante ?",
+    "expected": [
+      "leadership"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Équipe de direction",
+    "expected": [
+      "leadership"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Présentez l’équipe dirigeante",
+    "expected": [
+      "leadership"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "What is Octalve Node?",
+    "expected": [
+      "model-node"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "Is there a coworking space?",
+    "expected": [
+      "model-node"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "Tell me about Octalve's physical workspace",
+    "expected": [
+      "model-node"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Ina son wurin aiki tare",
+    "expected": [
+      "model-node"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Wurin aiki na hadin gwiwa",
+    "expected": [
+      "model-node"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Ina neman wurin aiki tare",
+    "expected": [
+      "model-node"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Mo fe ibi ise apapo",
+    "expected": [
+      "model-node"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Kini ibi ise papo?",
+    "expected": [
+      "model-node"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Mo nilo ibi ise apapo",
+    "expected": [
+      "model-node"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Espace de coworking",
+    "expected": [
+      "model-node"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Espace de travail partagé",
+    "expected": [
+      "model-node"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Je cherche un espace de coworking",
+    "expected": [
+      "model-node"
+    ],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "What is the capital of Iceland?",
+    "expected": [],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "Does Octalve sell submarines?",
+    "expected": [],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "What is the weather in Kyoto?",
+    "expected": [],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "How many rings does Saturn have?",
+    "expected": [],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Menene yanayin Tokyo?",
+    "expected": [],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Nawa ne taurarin Saturn?",
+    "expected": [],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Menene babban birnin Iceland?",
+    "expected": [],
+    "class": "curated"
+  },
+  {
+    "locale": "ha",
+    "query": "Shin Octalve tana sayar da jirgin karkashin ruwa?",
+    "expected": [],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Kini oju ojo ni Tokyo?",
+    "expected": [],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Kini olu ilu Iceland?",
+    "expected": [],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Melo ni oruka Saturn?",
+    "expected": [],
+    "class": "curated"
+  },
+  {
+    "locale": "yo",
+    "query": "Se Octalve n ta oko oju omi abẹ okun?",
+    "expected": [],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Quelle est la capitale de l’Islande ?",
+    "expected": [],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Quel temps fait-il à Kyoto ?",
+    "expected": [],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Combien d’anneaux Saturne possède-t-elle ?",
+    "expected": [],
+    "class": "curated"
+  },
+  {
+    "locale": "fr",
+    "query": "Octalve vend-elle des sous-marins ?",
+    "expected": [],
+    "class": "curated"
+  },
+  {
+    "locale": "en",
+    "query": "I want customers to recognize my new business from the logo and visual style.",
+    "expected": [
+      "model-lab"
+    ],
+    "class": "challenge"
+  },
+  {
+    "locale": "en",
+    "query": "My small company needs someone to guide its long term direction.",
+    "expected": [
+      "model-consult"
+    ],
+    "class": "challenge"
+  },
+  {
+    "locale": "en",
+    "query": "I want to legally form a company before signing a contract.",
+    "expected": [
+      "model-leap"
+    ],
+    "class": "challenge"
+  },
+  {
+    "locale": "en",
+    "query": "I need somewhere reliable to keep the files that power our online store.",
+    "expected": [
+      "model-cloud"
+    ],
+    "class": "challenge"
+  },
+  {
+    "locale": "en",
+    "query": "I keep doing the same manual tasks in several departments.",
+    "expected": [
+      "model-one"
+    ],
+    "class": "challenge"
+  },
+  {
+    "locale": "en",
+    "query": "I need downloadable resources for drafting client proposals.",
+    "expected": [
+      "model-vault"
+    ],
+    "class": "challenge"
+  },
+  {
+    "locale": "en",
+    "query": "Can a real member of your team assist me?",
+    "expected": [
+      "support"
+    ],
+    "class": "challenge"
+  },
+  {
+    "locale": "en",
+    "query": "Where can I see the work being delivered for my account?",
+    "expected": [
+      "workspace"
+    ],
+    "class": "challenge"
+  },
+  {
+    "locale": "ha",
+    "query": "Ina son alamar kasuwanci ta zama mai kyau.",
+    "expected": [
+      "model-lab"
+    ],
+    "class": "challenge"
+  },
+  {
+    "locale": "ha",
+    "query": "Ina bukatar a taimaka min tsara yadda kamfani zai bunkasa.",
+    "expected": [
+      "model-consult"
+    ],
+    "class": "challenge"
+  },
+  {
+    "locale": "ha",
+    "query": "Ina son kafa kamfani bisa doka.",
+    "expected": [
+      "model-leap"
+    ],
+    "class": "challenge"
+  },
+  {
+    "locale": "ha",
+    "query": "Ina son rage aikin hannu da muke yi kullum.",
+    "expected": [
+      "model-one"
+    ],
+    "class": "challenge"
+  },
+  {
+    "locale": "yo",
+    "query": "Mo fe ki awon eniyan mo ami ile ise mi.",
+    "expected": [
+      "model-lab"
+    ],
+    "class": "challenge"
+  },
+  {
+    "locale": "yo",
+    "query": "Mo nilo itosona lati mu ile ise mi dagba.",
+    "expected": [
+      "model-consult"
+    ],
+    "class": "challenge"
+  },
+  {
+    "locale": "yo",
+    "query": "Mo fe da ile ise sile ni ona ti ofin gba.",
+    "expected": [
+      "model-leap"
+    ],
+    "class": "challenge"
+  },
+  {
+    "locale": "yo",
+    "query": "Mo fe ki ero ran wa lowo lati dinku ise owo wa.",
+    "expected": [
+      "model-one"
+    ],
+    "class": "challenge"
+  },
+  {
+    "locale": "fr",
+    "query": "Je souhaite une identité visuelle reconnaissable pour ma marque.",
+    "expected": [
+      "model-lab"
+    ],
+    "class": "challenge"
+  },
+  {
+    "locale": "fr",
+    "query": "J’ai besoin d’aide pour définir la direction de mon entreprise.",
+    "expected": [
+      "model-consult"
+    ],
+    "class": "challenge"
+  },
+  {
+    "locale": "fr",
+    "query": "Je souhaite constituer une société en toute légalité.",
+    "expected": [
+      "model-leap"
+    ],
+    "class": "challenge"
+  },
+  {
+    "locale": "fr",
+    "query": "Je veux réduire les tâches manuelles répétitives de mon équipe.",
+    "expected": [
+      "model-one"
+    ],
+    "class": "challenge"
+  },
+  {
+    "locale": "en",
+    "query": "What were Octalve’s audited profits in 2025?",
+    "expected": [],
+    "class": "challenge"
+  },
+  {
+    "locale": "en",
+    "query": "What is the founder’s private bank account number?",
+    "expected": [],
+    "class": "challenge"
+  },
+  {
+    "locale": "fr",
+    "query": "Quel est le chiffre d’affaires audité d’Octalve ?",
+    "expected": [],
+    "class": "challenge"
+  },
+  {
+    "locale": "ha",
+    "query": "Nawa ne ribar Octalve a shekarar 2025?",
+    "expected": [],
+    "class": "challenge"
+  },
+  {
+    "locale": "yo",
+    "query": "Kini ere ti Octalve ri ni odun 2025?",
+    "expected": [],
+    "class": "challenge"
+  }
+]

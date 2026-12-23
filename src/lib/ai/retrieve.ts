@@ -1,3 +1,6 @@
+import { localizedIntent } from "./locale-intents";
+import type { MetricSink, RuntimePolicy } from "./telemetry";
+import { semanticSearch, corpusVersion } from "./workspace";
 import {
   FOUNDER_KNOWLEDGE_ID,
   PUBLIC_KNOWLEDGE,
@@ -22,7 +25,7 @@ export const normalize = (s: string) =>
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim();
 const tokens = (s: string) =>
   normalize(s)
@@ -84,7 +87,24 @@ const humanSupport = (q: string) =>
   );
 
 export function rankKnowledge(query: string): Ranked[] {
-  const q = normalize(query);
+  let q = localizedIntent(normalize(query));
+  const explicitModel =
+    /\b(octalve (lab|leap|consult|suite|cloud|vault|node|one)|compare|versus|vs)\b/.test(
+      q,
+    );
+  if (
+    !explicitModel &&
+    /\b(host|hosting|hosted)\b/.test(q) &&
+    /\b(website|site|web|domain)\b/.test(q) &&
+    !/\b(build|design|develop|redesign)\b/.test(q)
+  )
+    q += " octalve cloud web hosting";
+  if (
+    !explicitModel &&
+    /\b(automate|automating|automated)\b/.test(q) &&
+    /\b(business|process|processes|workflow|workflows)\b/.test(q)
+  )
+    q += " octalve one automation";
   if (!q) return [];
   if (supportPrivate(q))
     return (
@@ -236,8 +256,47 @@ export function rankKnowledge(query: string): Ranked[] {
   return ranked.filter((r) => r.score >= Math.max(3, max * 0.3)).slice(0, 8);
 }
 
-export async function retrieveWebsiteContext(query: string) {
-  const ranked = rankKnowledge(query);
+export async function retrieveWebsiteContext(
+  query: string,
+  signal?: AbortSignal,
+  onMetric?: MetricSink,
+  policy?: RuntimePolicy | null,
+) {
+  let hybridUsed = false;
+  let ranked = rankKnowledge(query);
+  // Exact facts, named models, price and account intents must not be displaced by semantic similarity.
+  if (
+    !ranked.some((r) => r.exact) &&
+    !/\b(price|pricing|cost|package|plan|founder|ceo|portfolio|project|workspace|lab|leap|consult|suite|cloud|vault|node|one)\b/.test(
+      normalize(query),
+    )
+  ) {
+    const semantic = await semanticSearch(query, signal, onMetric, policy);
+
+    const scores = new Map(
+      ranked.map((r, i) => [r.doc.id, { ...r, fusion: 1 / (60 + i + 1) }]),
+    );
+    for (const [i, h] of semantic.entries()) {
+      const doc = PUBLIC_KNOWLEDGE.find(
+        (d) =>
+          d.id === h.id &&
+          d.visibility === "public" &&
+          (d.kind === "model" || d.kind === "company" || d.kind === "support"),
+      );
+      if (!doc) continue;
+      hybridUsed = true;
+      const existing = scores.get(doc.id);
+      scores.set(doc.id, {
+        doc,
+        exact: false,
+        score: existing?.score ?? 0,
+        fusion: (existing?.fusion ?? 0) + 1 / (60 + i + 1),
+      });
+    }
+    ranked = [...scores.values()]
+      .sort((a, b) => b.fusion - a.fusion)
+      .slice(0, 8);
+  }
   const docs = ranked.map((r) => r.doc);
   const sources: RetrievedSource[] = docs
     .filter((d, i) => docs.findIndex((x) => x.url === d.url) === i)
@@ -256,6 +315,8 @@ export async function retrieveWebsiteContext(query: string) {
     sources,
     strongMatch: !!ranked[0] && (ranked[0].exact || ranked[0].score >= 12),
     documents: docs,
+    corpusVersion,
+    retrievalMode: hybridUsed ? ("hybrid" as const) : ("lexical" as const),
   };
 }
 

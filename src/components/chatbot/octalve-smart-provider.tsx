@@ -20,6 +20,7 @@ export type ChatMessage = {
   state?: AnswerState;
   sources?: SourceItem[];
   cta?: CtaItem | null;
+  feedbackToken?: string;
 };
 export type StreamStatus = "retrieving" | "generating" | null;
 
@@ -110,6 +111,10 @@ function restoreSession(): ChatMessage[] {
         state: m.state === "streaming" ? "partial" : m.state,
         sources: validSources(m.sources),
         cta: validCta(m.cta),
+        feedbackToken:
+          typeof m.feedbackToken === "string" && m.feedbackToken.length <= 200
+            ? m.feedbackToken
+            : undefined,
       }));
     return items.length ? items : INITIAL_MESSAGES;
   } catch {
@@ -304,6 +309,12 @@ export function OctalveSmartProvider({
           failed = true;
         } else if (frame.event === "done") {
           complete = data.ok === true && !failed && !!text.trim();
+          if (
+            complete &&
+            typeof data.feedbackToken === "string" &&
+            data.feedbackToken.length <= 200
+          )
+            patch({ feedbackToken: data.feedbackToken });
           break;
         }
       }
