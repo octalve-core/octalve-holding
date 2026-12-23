@@ -1,4 +1,8 @@
-import { PUBLIC_KNOWLEDGE, type PublicDocument } from "./knowledge/catalog";
+import {
+  FOUNDER_KNOWLEDGE_ID,
+  PUBLIC_KNOWLEDGE,
+  type PublicDocument,
+} from "./knowledge/catalog";
 
 export type RetrievedSource = {
   site: string;
@@ -136,7 +140,7 @@ export function rankKnowledge(query: string): Ranked[] {
   const ranked = index
     .flatMap((x) => {
       const d = x.doc;
-      if (founder && d.id === "leader-olamide-ismail")
+      if (founder && d.id === FOUNDER_KNOWLEDGE_ID)
         return [{ doc: d, score: 100, exact: true }];
       if (founder && !/\b(compare|team|leadership)\b/.test(q)) return [];
       if (company)
@@ -150,7 +154,7 @@ export function rankKnowledge(query: string): Ranked[] {
       )
         return [];
       if (
-        d.id === "leader-olamide-ismail" &&
+        d.id === FOUNDER_KNOWLEDGE_ID &&
         !founder &&
         !x.aliases.some((a) => phrase(q, a))
       )
@@ -315,7 +319,7 @@ export function directPublicAnswer(
     )
   ) {
     const founder = PUBLIC_KNOWLEDGE.find(
-      (d) => d.id === "leader-olamide-ismail",
+      (d) => d.id === FOUNDER_KNOWLEDGE_ID,
     )!;
     return `${founder.text}\n\n[Read his official leadership profile](${founder.url}).`;
   }

@@ -3,11 +3,6 @@ import Link from "next/link";
 
 import type { LeadershipMember } from "../data";
 
-const CARD_STYLES = {
-  button: "#2563EB",
-  buttonHover: "#1D4ED8",
-};
-
 type LeadershipCardProps = {
   member: LeadershipMember;
 };
@@ -28,11 +23,10 @@ export function LeadershipCard({ member }: LeadershipCardProps) {
 
           <div className="absolute inset-0 bg-black/0 transition duration-300 group-hover:bg-black/32" />
 
-          <div className="absolute inset-0 flex items-center justify-center opacity-0 transition duration-300 group-hover:opacity-100">
+          <div className="absolute inset-0 flex items-center justify-center opacity-0 transition duration-300 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
             <Link
               href={`/leadership/${member.slug}`}
-              className="inline-flex items-center gap-2 rounded-full px-7 py-4 text-base font-medium text-white shadow-[0_18px_40px_rgba(37,99,235,0.30)] transition hover:scale-[1.02]"
-              style={{ backgroundColor: CARD_STYLES.button }}
+              className="inline-flex items-center gap-2 rounded-full bg-[#0064E0] px-7 py-4 text-base font-medium text-white! transition hover:scale-[1.02] hover:bg-[#0052B8] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white"
             >
               View Profile
               <svg

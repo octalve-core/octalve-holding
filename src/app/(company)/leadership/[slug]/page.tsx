@@ -3,6 +3,7 @@ import { LeadershipProfileRenderer } from "@/features/company/leadership/render-
 import {
   founderDetails,
   founderProfile,
+  founderProfilePath,
 } from "@/features/company/leadership/profiles";
 import portrait from "@/assets/leadership/ismail-olamide.png";
 
@@ -19,7 +20,7 @@ export async function generateMetadata({
   if (slug !== founderProfile.slug) return {};
 
   const title = `${founderProfile.name} | ${founderDetails.executiveTitle}, Octalve`;
-  const url = `https://octalve.com/leadership/${founderProfile.slug}`;
+  const url = `https://octalve.com${founderProfilePath}`;
 
   return {
     title,

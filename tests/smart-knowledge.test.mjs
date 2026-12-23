@@ -109,9 +109,12 @@ test("all priced packages use exact published values and billing periods", () =>
 });
 
 const rankings = [
-  ["Who is the founder of Octalve?", "leader-olamide-ismail"],
-  ["Who founded Octalve?", "leader-olamide-ismail"],
-  ["Tell me about Ismail Aminullahi Olamide", "leader-olamide-ismail"],
+  ["Who is the founder of Octalve?", "leader-ismail-aminullahi-olamide"],
+  ["Who founded Octalve?", "leader-ismail-aminullahi-olamide"],
+  [
+    "Tell me about Ismail Aminullahi Olamide",
+    "leader-ismail-aminullahi-olamide",
+  ],
   ["Who is Adedotun Idowu?", "leader-adedotun-idowu"],
   ["Who is Arowolo Aminat?", "leader-arowolo-aminat"],
   ["How much is the CEO Package?", "leap-ceo-package"],
@@ -547,10 +550,20 @@ test("resumed headings retain the missing Markdown line break and emphasis closu
 
 test("founder knowledge includes the professional details published on the leadership page", () => {
   const founder = PUBLIC_KNOWLEDGE.find(
-    (doc) => doc.id === "leader-olamide-ismail",
+    (doc) => doc.id === "leader-ismail-aminullahi-olamide",
   );
   assert.ok(founder);
-  assert.equal(founder.url, "https://octalve.com/leadership/olamide-ismail");
+  assert.equal(
+    founder.url,
+    "https://octalve.com/leadership/ismail-aminullahi-olamide",
+  );
+  assert.doesNotMatch(founder.text, /ADAB Scholars|Proprietor/i);
+  const answer = directPublicAnswer("Who is the founder of Octalve?", [
+    founder,
+  ]);
+  assert.ok(answer.includes(founder.url));
+  assert.ok(answer.includes("Business Counselor, MicroMentor"));
+  assert.doesNotMatch(answer, /ADAB Scholars|Proprietor/i);
   for (const value of [
     "Ismail Aminullahi Olamide",
     "Federal University of Technology, Akure",
@@ -558,8 +571,30 @@ test("founder knowledge includes the professional details published on the leade
     "Aspire Institute",
     "IAMimpact Foundation",
     "Youths Impact Centre Africa",
-    "ADAB Scholars’ Academy",
+    "Business Counselor, MicroMentor",
   ]) {
     assert.ok(founder.text.includes(value), value);
   }
+});
+
+test("the previous founder URL has a permanent redirect to the canonical knowledge URL", async () => {
+  const { default: nextConfig } = await import("../next.config.ts");
+  const founder = PUBLIC_KNOWLEDGE.find(
+    (doc) => doc.id === "leader-ismail-aminullahi-olamide",
+  );
+  assert.ok(founder);
+  const rules = await nextConfig.redirects();
+  const canonical = new URL(founder.url).pathname;
+  const old = rules.find(
+    (rule) => rule.source === "/leadership/olamide-ismail",
+  );
+  assert.deepEqual(old, {
+    source: "/leadership/olamide-ismail",
+    destination: canonical,
+    permanent: true,
+  });
+  assert.ok(!rules.some((rule) => rule.source === canonical));
+  assert.ok(
+    !rules.some((rule) => rule.source === "/leadership/adedotun-idowu"),
+  );
 });

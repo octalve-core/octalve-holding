@@ -4,12 +4,16 @@ import ismailOlamideImage from "@/assets/leadership/ismail-olamide.png";
 import adedotunIdowuImage from "@/assets/leadership/adedotun-idowu.png";
 import arowoloAminatImage from "@/assets/leadership/arowolo-aminat.png";
 
-import { leadershipProfiles, type LeadershipProfile } from "./profiles";
+import {
+  founderProfileSlug,
+  leadershipProfiles,
+  type LeadershipProfile,
+} from "./profiles";
 export { leadershipPageContent } from "./profiles";
 
 export type LeadershipMember = LeadershipProfile & { image: StaticImageData };
 const images: Record<string, StaticImageData> = {
-  "olamide-ismail": ismailOlamideImage,
+  [founderProfileSlug]: ismailOlamideImage,
   "adedotun-idowu": adedotunIdowuImage,
   "arowolo-aminat": arowoloAminatImage,
 };

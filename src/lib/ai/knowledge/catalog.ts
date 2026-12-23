@@ -9,7 +9,8 @@ import {
 import { vaultCatalog } from "../../../features/models/vault/data/vault-catalog";
 import {
   founderDetails,
-  founderProfile,
+  founderProfilePath,
+  founderProfileSlug,
   leadershipProfiles,
 } from "../../../features/company/leadership/profiles";
 import {
@@ -157,13 +158,18 @@ const company: DocumentInput[] = [
   },
 ];
 
+export const FOUNDER_KNOWLEDGE_ID = `leader-${founderProfileSlug}`;
+
 const leadership: DocumentInput[] = leadershipProfiles.map((p) => ({
   id: `leader-${p.slug}`,
   title: `${p.name} — ${p.role}`,
-  url: `${site}/leadership/${p.slug}`,
+  url:
+    p.slug === founderProfileSlug
+      ? `${site}${founderProfilePath}`
+      : `${site}/leadership/${p.slug}`,
   kind: "leadership",
   aliases:
-    p.slug === "olamide-ismail"
+    p.slug === founderProfileSlug
       ? [
           p.name,
           "olamide ismail",
@@ -177,18 +183,18 @@ const leadership: DocumentInput[] = leadershipProfiles.map((p) => ({
         ]
       : [p.name, p.role, `octalve ${p.role.toLowerCase()}`],
   text: [
-    p.slug === founderProfile.slug
+    p.slug === founderProfileSlug
       ? p.shortBio
       : `${p.name} is ${p.role} of Octalve. ${p.shortBio}`,
     p.intro,
     `Responsibilities: ${p.responsibilities.join(" ")}`,
-    ...(p.slug === founderProfile.slug
+    ...(p.slug === founderProfileSlug
       ? [
           ...founderDetails.biography,
           founderDetails.leadership.description,
           founderDetails.purpose.description,
           `Education and professional development: ${founderDetails.credentials.map((item) => [item.title, item.organisation, item.year].filter(Boolean).join(", ")).join("; ")}.`,
-          `Community and education leadership: ${founderDetails.community.map((item) => `${item.title}, ${item.organisation}`).join("; ")}.`,
+          `Business mentorship and community leadership: ${founderDetails.community.map((item) => `${item.title}, ${item.organisation}`).join("; ")}.`,
         ]
       : []),
   ].join("\n"),

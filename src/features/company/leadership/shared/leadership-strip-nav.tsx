@@ -59,7 +59,7 @@ export function LeadershipStripNav() {
                   onClick={() => scrollByAmount("left")}
                   className="absolute inset-y-0 left-0 z-20 flex items-center pl-1"
                 >
-                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#2563EB] shadow-sm transition hover:bg-[#1D4ED8]">
+                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#0064E0] shadow-sm transition hover:bg-[#0052B8]">
                     <ChevronLeft className="h-4 w-4 text-white" />
                   </span>
                 </button>
@@ -75,7 +75,7 @@ export function LeadershipStripNav() {
                   onClick={() => scrollByAmount("right")}
                   className="absolute inset-y-0 right-0 z-20 flex items-center pr-1"
                 >
-                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#2563EB] shadow-sm transition hover:bg-[#1D4ED8]">
+                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#0064E0] shadow-sm transition hover:bg-[#0052B8]">
                     <ChevronRight className="h-4 w-4 text-white" />
                   </span>
                 </button>
@@ -94,11 +94,12 @@ export function LeadershipStripNav() {
                     <Link
                       key={item.href}
                       href={item.href}
+                      aria-current={isActive ? "page" : undefined}
                       className={[
                         "relative inline-flex items-center justify-center whitespace-nowrap border-b-2 px-1 pb-4 pt-4 text-sm font-medium tracking-[-0.01em] transition-colors duration-200",
                         isActive
-                          ? "border-[#2563EB] text-slate-950"
-                          : "border-transparent text-slate-500 hover:text-slate-800",
+                          ? "border-[#0064E0] text-[#0F172A]!"
+                          : "border-transparent text-[#475569]! hover:text-[#0064E0]!",
                       ].join(" ")}
                     >
                       {item.label}
