@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
-    "check": "pnpm typecheck && pnpm lint"
+    "check": "pnpm typecheck && pnpm lint",
+    "smart:check": "node --test tests/smart-knowledge.test.mjs tests/smart-stream.test.mjs"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",

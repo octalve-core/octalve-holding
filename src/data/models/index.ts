@@ -1,5 +1,9 @@
-import type { LegacyModelConfig, ModelConfig, ModelSlug } from "@/types/model";
-import { normalizeModelConfigRecord } from "@/lib/models/normalize-model";
+import type {
+  LegacyModelConfig,
+  ModelConfig,
+  ModelSlug,
+} from "../../types/model";
+import { normalizeModelConfigRecord } from "../../lib/models/normalize-model";
 
 const RAW_MODEL_CONFIGS: Record<ModelSlug, LegacyModelConfig> = {
   node: {

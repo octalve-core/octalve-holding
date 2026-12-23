@@ -1,4 +1,4 @@
-// import type { ModelConfig } from "@/types/model";
+// import type { ModelConfig } from "../../types/model";
 
 // export function getModelTitle(model: ModelConfig) {
 //   return model.title ?? model.heroTitle ?? model.name;
@@ -41,7 +41,7 @@ import type {
   ModelSection,
   ModelSectionItem,
   ModelSlug,
-} from "@/types/model";
+} from "../../types/model";
 
 function normalizeSectionItem(item: LegacyModelSectionItem): ModelSectionItem {
   if (typeof item === "string") {
