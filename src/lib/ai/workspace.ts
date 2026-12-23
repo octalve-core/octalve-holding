@@ -11,6 +11,7 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 import { PUBLIC_KNOWLEDGE } from "./knowledge/catalog";
+import { previewCookie } from "./preview-access";
 
 export const EMBEDDING_MODEL = "text-embedding-3-small";
 export const DIMENSIONS = 768;
@@ -47,6 +48,8 @@ export async function workspaceRequest(
     : process.env.SMART_WORKSPACE_SERVICE_TOKEN;
   if (!token || token.length < 32) throw new Error("Workspace unavailable");
   const deadline = AbortSignal.timeout(options.index ? 90_000 : 4000);
+  const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
+  const cookie = await previewCookie(origin, signal);
   const response = await fetch(new URL("/api/smart/internal", origin), {
     method: "POST",
     redirect: "error",
@@ -54,11 +57,10 @@ export async function workspaceRequest(
     headers: {
       Authorization: `Bearer ${token}`,
       "Content-Type": "application/json",
+      ...(cookie ? { Cookie: cookie } : {}),
     },
     body: JSON.stringify({ action, ...payload }),
-    signal: options.signal
-      ? AbortSignal.any([options.signal, deadline])
-      : deadline,
+    signal,
   });
   if (!response.ok) throw new Error("Workspace request failed");
   return response.json();
