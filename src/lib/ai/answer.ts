@@ -1,3 +1,10 @@
+import {
+  duration,
+  usageCount,
+  providerConfigured,
+  type MetricSink,
+  type RuntimePolicy,
+} from "./telemetry";
 import { readSseEvents } from "./sse";
 import type { RetrievedSource } from "./retrieve";
 import type { OctalveModelMatch } from "./octalve-models";
@@ -16,6 +23,8 @@ type GenerateAnswerInput = {
   signal?: AbortSignal;
   continuation?: string;
   continuationAttempt?: number;
+  onMetric?: MetricSink;
+  policy?: RuntimePolicy | null;
 };
 
 type ProviderName = "openai" | "gemini";
@@ -31,6 +40,7 @@ type OpenAIStreamEvent = {
     error?: {
       message?: string;
     };
+    usage?: { input_tokens?: number; output_tokens?: number };
     incomplete_details?: {
       reason?: string;
     };
@@ -49,6 +59,12 @@ type GeminiCandidate = {
 };
 
 type GeminiStreamEvent = {
+  usageMetadata?: {
+    promptTokenCount?: number;
+    candidatesTokenCount?: number;
+    thoughtsTokenCount?: number;
+    totalTokenCount?: number;
+  };
   candidates?: GeminiCandidate[];
   promptFeedback?: {
     blockReason?: string;
@@ -198,187 +214,258 @@ function extractGeminiTextChunk(event: GeminiStreamEvent) {
 async function* streamWithOpenAI(
   input: GenerateAnswerInput,
 ): AsyncGenerator<string> {
-  const apiKey = getRequiredEnv("OPENAI_API_KEY");
-  const model = getRequiredEnv("OPENAI_MODEL");
-  const maxOutputTokens = outputBudget(
-    "OPENAI_MAX_OUTPUT_TOKENS",
-    input.continuationAttempt,
-  );
-  const temperature = getOptionalNumberEnv("OPENAI_TEMPERATURE");
+  const start = performance.now();
+  let inputTokens: number | null = null,
+    outputTokens: number | null = null;
+  let outcome: "complete" | "failed" | "output_limit" | "cancelled" = "failed";
+  const modelName = process.env.OPENAI_MODEL?.trim() || "unconfigured";
+  try {
+    const apiKey = getRequiredEnv("OPENAI_API_KEY");
+    const model = getRequiredEnv("OPENAI_MODEL");
+    const maxOutputTokens = outputBudget(
+      "OPENAI_MAX_OUTPUT_TOKENS",
+      input.continuationAttempt,
+    );
+    const temperature = getOptionalNumberEnv("OPENAI_TEMPERATURE");
 
-  const payload: {
-    model: string;
-    instructions: string;
-    input: ChatMessage[];
-    max_output_tokens: number;
-    stream: true;
-    store: false;
-    text: {
-      format: {
-        type: "text";
+    const payload: {
+      model: string;
+      instructions: string;
+      input: ChatMessage[];
+      max_output_tokens: number;
+      stream: true;
+      store: false;
+      text: {
+        format: {
+          type: "text";
+        };
       };
-    };
-    temperature?: number;
-  } = {
-    model,
-    instructions: buildSystemPrompt(
-      input.context,
-      input.strongMatch,
-      input.sources,
-      input.continuation,
-    ),
-    input: messagesForProvider(input),
-    max_output_tokens: maxOutputTokens,
-    stream: true,
-    store: false,
-    text: {
-      format: {
-        type: "text",
+      temperature?: number;
+    } = {
+      model,
+      instructions: buildSystemPrompt(
+        input.context,
+        input.strongMatch,
+        input.sources,
+        input.continuation,
+      ),
+      input: messagesForProvider(input),
+      max_output_tokens: maxOutputTokens,
+      stream: true,
+      store: false,
+      text: {
+        format: {
+          type: "text",
+        },
       },
-    },
-  };
+    };
 
-  if (typeof temperature === "number") {
-    payload.temperature = temperature;
-  }
-
-  const response = await fetch("https://api.openai.com/v1/responses", {
-    method: "POST",
-    signal: providerSignal(input.signal),
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-      Accept: "text/event-stream",
-    },
-    body: JSON.stringify(payload),
-  });
-
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new ProviderStreamError("http_error");
-  }
-
-  for await (const sseEvent of readSseEvents(response)) {
-    if (sseEvent.data === "[DONE]") {
-      break;
+    if (typeof temperature === "number") {
+      payload.temperature = temperature;
     }
 
-    let parsed: OpenAIStreamEvent;
-    try {
-      parsed = JSON.parse(sseEvent.data) as OpenAIStreamEvent;
-    } catch {
-      continue;
+    const response = await fetch("https://api.openai.com/v1/responses", {
+      method: "POST",
+      signal: providerSignal(input.signal),
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+        Accept: "text/event-stream",
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new ProviderStreamError("http_error");
     }
 
-    const type = parsed.type ?? sseEvent.event ?? "";
+    for await (const sseEvent of readSseEvents(response)) {
+      if (sseEvent.data === "[DONE]") {
+        break;
+      }
 
-    if (
-      type === "response.output_text.delta" &&
-      typeof parsed.delta === "string"
-    ) {
-      yield parsed.delta;
-      continue;
+      let parsed: OpenAIStreamEvent;
+      try {
+        parsed = JSON.parse(sseEvent.data) as OpenAIStreamEvent;
+      } catch {
+        continue;
+      }
+
+      if (parsed.response?.usage) {
+        inputTokens = usageCount(parsed.response.usage.input_tokens);
+        outputTokens = usageCount(parsed.response.usage.output_tokens);
+      }
+      const type = parsed.type ?? sseEvent.event ?? "";
+
+      if (
+        type === "response.output_text.delta" &&
+        typeof parsed.delta === "string"
+      ) {
+        yield parsed.delta;
+        continue;
+      }
+
+      if (type === "response.completed") {
+        outcome = "complete";
+        return;
+      }
+
+      if (type === "response.failed" || type === "error")
+        throw new ProviderStreamError("failed");
+      if (type === "response.incomplete")
+        throw new ProviderStreamError(
+          parsed.response?.incomplete_details?.reason === "max_output_tokens"
+            ? "output_limit"
+            : "failed",
+        );
     }
-
-    if (type === "response.completed") return;
-
-    if (type === "response.failed" || type === "error")
-      throw new ProviderStreamError("failed");
-    if (type === "response.incomplete")
-      throw new ProviderStreamError(
-        parsed.response?.incomplete_details?.reason === "max_output_tokens"
-          ? "output_limit"
-          : "failed",
-      );
+    throw new ProviderStreamError("missing_terminal");
+  } catch (error) {
+    outcome = input.signal?.aborted
+      ? "cancelled"
+      : error instanceof ProviderStreamError && error.kind === "output_limit"
+        ? "output_limit"
+        : "failed";
+    throw error;
+  } finally {
+    if (input.signal?.aborted && outcome !== "complete") outcome = "cancelled";
+    input.onMetric?.({
+      provider: "openai",
+      model: modelName,
+      operation: "answer",
+      outcome,
+      durationMs: duration(start),
+      inputTokens,
+      outputTokens,
+    });
   }
-  throw new ProviderStreamError("missing_terminal");
 }
 
 async function* streamWithGemini(
   input: GenerateAnswerInput,
 ): AsyncGenerator<string> {
-  const apiKey = getRequiredEnv("GEMINI_API_KEY");
-  const model = getRequiredEnv("GEMINI_MODEL");
-  const maxOutputTokens = outputBudget(
-    "GEMINI_MAX_OUTPUT_TOKENS",
-    input.continuationAttempt,
-  );
-  const temperature = getOptionalNumberEnv("GEMINI_TEMPERATURE");
+  const start = performance.now();
+  let inputTokens: number | null = null,
+    outputTokens: number | null = null;
+  let outcome: "complete" | "failed" | "output_limit" | "cancelled" = "failed";
+  const modelName = process.env.GEMINI_MODEL?.trim() || "unconfigured";
+  try {
+    const apiKey = getRequiredEnv("GEMINI_API_KEY");
+    const model = getRequiredEnv("GEMINI_MODEL");
+    const maxOutputTokens = outputBudget(
+      "GEMINI_MAX_OUTPUT_TOKENS",
+      input.continuationAttempt,
+    );
+    const temperature = getOptionalNumberEnv("GEMINI_TEMPERATURE");
 
-  const generationConfig: {
-    maxOutputTokens: number;
-    temperature?: number;
-  } = {
-    maxOutputTokens,
-  };
+    const generationConfig: {
+      maxOutputTokens: number;
+      temperature?: number;
+    } = {
+      maxOutputTokens,
+    };
 
-  if (typeof temperature === "number") {
-    generationConfig.temperature = temperature;
-  }
+    if (typeof temperature === "number") {
+      generationConfig.temperature = temperature;
+    }
 
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,
-    {
-      method: "POST",
-      signal: providerSignal(input.signal),
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "text/event-stream",
-        "x-goog-api-key": apiKey,
-      },
-      body: JSON.stringify({
-        system_instruction: {
-          parts: [
-            {
-              text: buildSystemPrompt(
-                input.context,
-                input.strongMatch,
-                input.sources,
-                input.continuation,
-              ),
-            },
-          ],
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`,
+      {
+        method: "POST",
+        signal: providerSignal(input.signal),
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "text/event-stream",
+          "x-goog-api-key": apiKey,
         },
-        contents: messagesForProvider(input).map((message) => ({
-          role: message.role === "assistant" ? "model" : "user",
-          parts: [{ text: message.content }],
-        })),
-        generationConfig,
-      }),
-    },
-  );
+        body: JSON.stringify({
+          system_instruction: {
+            parts: [
+              {
+                text: buildSystemPrompt(
+                  input.context,
+                  input.strongMatch,
+                  input.sources,
+                  input.continuation,
+                ),
+              },
+            ],
+          },
+          contents: messagesForProvider(input).map((message) => ({
+            role: message.role === "assistant" ? "model" : "user",
+            parts: [{ text: message.content }],
+          })),
+          generationConfig,
+        }),
+      },
+    );
 
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new ProviderStreamError("http_error");
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new ProviderStreamError("http_error");
+    }
+
+    for await (const sseEvent of readSseEvents(response)) {
+      if (sseEvent.data === "[DONE]") {
+        break;
+      }
+
+      let parsed: GeminiStreamEvent;
+      try {
+        parsed = JSON.parse(sseEvent.data) as GeminiStreamEvent;
+      } catch {
+        continue;
+      }
+
+      if (parsed.usageMetadata) {
+        const u = parsed.usageMetadata;
+        inputTokens = usageCount(u.promptTokenCount);
+        // For Google's response usage include reported thinking tokens. Total-only is not guessed.
+        const visible = usageCount(u.candidatesTokenCount);
+        const thoughts = usageCount(u.thoughtsTokenCount ?? 0);
+        outputTokens =
+          visible !== null && thoughts !== null
+            ? usageCount(visible + thoughts)
+            : null;
+      }
+      if (parsed.promptFeedback?.blockReason) {
+        throw new ProviderStreamError("blocked");
+      }
+
+      const textChunk = extractGeminiTextChunk(parsed);
+      if (textChunk) yield textChunk;
+      const reason = parsed.candidates?.[0]?.finishReason;
+      if (reason === "STOP") {
+        outcome = "complete";
+        return;
+      }
+      if (reason && reason !== "FINISH_REASON_UNSPECIFIED")
+        throw new ProviderStreamError(
+          reason === "MAX_TOKENS" ? "output_limit" : "failed",
+        );
+    }
+    throw new ProviderStreamError("missing_terminal");
+  } catch (error) {
+    outcome = input.signal?.aborted
+      ? "cancelled"
+      : error instanceof ProviderStreamError && error.kind === "output_limit"
+        ? "output_limit"
+        : "failed";
+    throw error;
+  } finally {
+    if (input.signal?.aborted && outcome !== "complete") outcome = "cancelled";
+    input.onMetric?.({
+      provider: "gemini",
+      model: modelName,
+      operation: "answer",
+      outcome,
+      durationMs: duration(start),
+      inputTokens,
+      outputTokens,
+    });
   }
-
-  for await (const sseEvent of readSseEvents(response)) {
-    if (sseEvent.data === "[DONE]") {
-      break;
-    }
-
-    let parsed: GeminiStreamEvent;
-    try {
-      parsed = JSON.parse(sseEvent.data) as GeminiStreamEvent;
-    } catch {
-      continue;
-    }
-
-    if (parsed.promptFeedback?.blockReason) {
-      throw new ProviderStreamError("blocked");
-    }
-
-    const textChunk = extractGeminiTextChunk(parsed);
-    if (textChunk) yield textChunk;
-    const reason = parsed.candidates?.[0]?.finishReason;
-    if (reason === "STOP") return;
-    if (reason && reason !== "FINISH_REASON_UNSPECIFIED")
-      throw new ProviderStreamError(
-        reason === "MAX_TOKENS" ? "output_limit" : "failed",
-      );
-  }
-  throw new ProviderStreamError("missing_terminal");
 }
 
 function getProviderHandler(name: string) {
@@ -490,11 +577,18 @@ async function* streamWithContinuation(
 export async function* generateAnswerStream(
   input: GenerateAnswerInput,
 ): AsyncGenerator<string> {
-  const primary = (process.env.AI_PROVIDER ?? "openai").trim().toLowerCase();
+  const configured = (process.env.AI_PROVIDER ?? "openai").trim().toLowerCase();
+  const preference = input.policy?.preferredProvider;
+  const primary =
+    preference && preference !== "environment" && providerConfigured(preference)
+      ? preference
+      : configured;
   const fallback = (process.env.AI_FALLBACK_PROVIDER ?? "gemini")
     .trim()
     .toLowerCase();
-  const enableFallback = getOptionalBooleanEnv("AI_ENABLE_FALLBACK") ?? false;
+  const enableFallback =
+    (getOptionalBooleanEnv("AI_ENABLE_FALLBACK") ?? false) &&
+    input.policy?.allowFallback !== false;
   let yielded = false;
   try {
     for await (const chunk of streamWithContinuation(

@@ -686,3 +686,64 @@ test("feedback tokens are signed, expire and contain no message content", () => 
       else process.env[k] = prior[k];
   }
 });
+
+test("multilingual public intents and English synonyms select authoritative documents", async () => {
+  for (const [q, id] of [
+    ["Ta ni olùdásílẹ̀ Octalve?", "leader-ismail-aminullahi-olamide"],
+    ["Yaya zan tuntubi Octalve?", "support"],
+    ["Comment suivre mon projet ?", "workspace"],
+    ["Where to host my website?", "model-cloud"],
+    ["Automate business processes", "model-one"],
+  ]) {
+    assert.ok(
+      (await retrieveWebsiteContext(q)).documents
+        .slice(0, 5)
+        .some((d) => d.id === id),
+      q,
+    );
+  }
+});
+
+test("provider metering records only numerical reported usage, not conversation", async () => {
+  const previous = globalThis.fetch;
+  const keys = [
+    "AI_PROVIDER",
+    "OPENAI_API_KEY",
+    "OPENAI_MODEL",
+    "AI_ENABLE_FALLBACK",
+  ];
+  const prior = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
+  Object.assign(process.env, {
+    AI_PROVIDER: "openai",
+    OPENAI_API_KEY: "test",
+    OPENAI_MODEL: "test-model",
+    AI_ENABLE_FALLBACK: "false",
+  });
+  const calls = [];
+  globalThis.fetch = async () =>
+    new Response(
+      'data: {"type":"response.output_text.delta","delta":"test answer"}\n\ndata: {"type":"response.completed","response":{"usage":{"input_tokens":30,"output_tokens":10}}}\n\n',
+      { headers: { "content-type": "text/event-stream" } },
+    );
+  try {
+    let text = "";
+    for await (const c of generateAnswerStream({
+      messages: [{ role: "user", content: "private test prompt" }],
+      context: "",
+      strongMatch: false,
+      onMetric: (c) => calls.push(c),
+    }))
+      text += c;
+    assert.equal(text, "test answer");
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].inputTokens, 30);
+    assert.equal(calls[0].outputTokens, 10);
+    assert.equal(calls[0].outcome, "complete");
+    assert.ok(!JSON.stringify(calls).includes("private test prompt"));
+  } finally {
+    globalThis.fetch = previous;
+    for (const k of keys)
+      if (prior[k] === undefined) delete process.env[k];
+      else process.env[k] = prior[k];
+  }
+});

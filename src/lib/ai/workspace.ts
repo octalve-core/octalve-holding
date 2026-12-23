@@ -1,4 +1,10 @@
 import {
+  duration,
+  usageCount,
+  type MetricSink,
+  type RuntimePolicy,
+} from "./telemetry";
+import {
   createHash,
   createHmac,
   randomUUID,
@@ -72,42 +78,63 @@ export function validVector(value: unknown): value is number[] {
 export async function embed(
   input: string[],
   signal?: AbortSignal,
+  onMetric?: MetricSink,
 ): Promise<number[][]> {
-  const key = process.env.SMART_EMBEDDING_API_KEY || process.env.OPENAI_API_KEY;
-  if (!key) throw new Error("Embedding provider unavailable");
-  const timeout = AbortSignal.timeout(input.length > 1 ? 60_000 : 2500);
-  const result = await fetch("https://api.openai.com/v1/embeddings", {
-    method: "POST",
-    redirect: "error",
-    cache: "no-store",
-    headers: {
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
+  const started = performance.now();
+  let outcome: "complete" | "failed" | "cancelled" = "failed";
+  let inputTokens: number | null = null;
+  try {
+    const key =
+      process.env.SMART_EMBEDDING_API_KEY || process.env.OPENAI_API_KEY;
+    if (!key) throw new Error("Embedding provider unavailable");
+    const timeout = AbortSignal.timeout(input.length > 1 ? 60_000 : 2500);
+    const result = await fetch("https://api.openai.com/v1/embeddings", {
+      method: "POST",
+      redirect: "error",
+      cache: "no-store",
+      headers: {
+        Authorization: `Bearer ${key}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: EMBEDDING_MODEL,
+        dimensions: DIMENSIONS,
+        input,
+      }),
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+    });
+    if (!result.ok) throw new Error("Embedding provider failed");
+    const json = await result.json();
+    inputTokens = usageCount(json.usage?.prompt_tokens);
+    const data = json.data;
+    if (!Array.isArray(data) || data.length !== input.length)
+      throw new Error("Invalid embedding response");
+    const vectors: number[][] = [];
+    for (const entry of data) {
+      if (
+        !Number.isInteger(entry.index) ||
+        entry.index < 0 ||
+        entry.index >= input.length ||
+        vectors[entry.index] ||
+        !validVector(entry.embedding)
+      )
+        throw new Error("Invalid embedding");
+      vectors[entry.index] = entry.embedding;
+    }
+    outcome = "complete";
+    return vectors;
+  } finally {
+    onMetric?.({
+      provider: "openai",
       model: EMBEDDING_MODEL,
-      dimensions: DIMENSIONS,
-      input,
-    }),
-    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-  });
-  if (!result.ok) throw new Error("Embedding provider failed");
-  const data = (await result.json()).data;
-  if (!Array.isArray(data) || data.length !== input.length)
-    throw new Error("Invalid embedding response");
-  const vectors: number[][] = [];
-  for (const entry of data) {
-    if (
-      !Number.isInteger(entry.index) ||
-      entry.index < 0 ||
-      entry.index >= input.length ||
-      vectors[entry.index] ||
-      !validVector(entry.embedding)
-    )
-      throw new Error("Invalid embedding");
-    vectors[entry.index] = entry.embedding;
+      operation: "embedding",
+      outcome:
+        signal?.aborted && outcome !== "complete" ? "cancelled" : outcome,
+      durationMs: duration(started),
+      inputTokens,
+      outputTokens: inputTokens === null ? null : 0,
+    });
   }
-  return vectors;
 }
 
 export function mayEmbed(query: string) {
@@ -124,15 +151,19 @@ export type SemanticHit = { id: string; score: number };
 export async function semanticSearch(
   query: string,
   signal?: AbortSignal,
+  onMetric?: MetricSink,
+  policy?: RuntimePolicy | null,
 ): Promise<SemanticHit[]> {
   if (
     !gatewayEnabled() ||
     process.env.SMART_HYBRID_ENABLED !== "true" ||
-    !mayEmbed(query)
+    !mayEmbed(query) ||
+    (process.env.SMART_ADMIN_CONTROL_ENABLED === "true" &&
+      (!policy?.hybrid || policy.approvedVersion !== corpusVersion))
   )
     return [];
   try {
-    const [vector] = await embed([query], signal);
+    const [vector] = await embed([query], signal, onMetric);
     const result = await workspaceRequest(
       "search",
       { version: corpusVersion, model: EMBEDDING_MODEL, vector },
@@ -213,5 +244,41 @@ export async function readSmallRequest(request: Request) {
     return JSON.parse(Buffer.concat(chunks).toString("utf8"));
   } finally {
     reader.releaseLock();
+  }
+}
+
+let policyCache: { value: RuntimePolicy; expires: number } | null = null;
+export async function loadRuntimePolicy(
+  signal?: AbortSignal,
+): Promise<RuntimePolicy | null> {
+  if (process.env.SMART_ADMIN_CONTROL_ENABLED !== "true" || !gatewayEnabled())
+    return null;
+  if (policyCache && policyCache.expires > Date.now()) return policyCache.value;
+  try {
+    const p = await workspaceRequest(
+      "policy",
+      {},
+      {
+        signal: signal
+          ? AbortSignal.any([signal, AbortSignal.timeout(1000)])
+          : AbortSignal.timeout(1000),
+      },
+    );
+    if (
+      !Number.isSafeInteger(p.revision) ||
+      typeof p.hybrid !== "boolean" ||
+      typeof p.allowFallback !== "boolean" ||
+      !["environment", "openai", "gemini"].includes(p.preferredProvider) ||
+      !(
+        p.approvedVersion === null ||
+        (typeof p.approvedVersion === "string" &&
+          /^[a-f0-9]{64}$/.test(p.approvedVersion))
+      )
+    )
+      return null;
+    policyCache = { value: p, expires: Date.now() + 30000 };
+    return p;
+  } catch {
+    return null;
   }
 }

@@ -165,3 +165,9 @@ benchmark, and activation are release gates, not implied by this commit.
 Explicit feedback is associated with the public corpus version, not user identity
 or chat content. Approved knowledge proposals require a reviewed source PR and
 a new index version. No automatic model retraining or Vercel-specific storage.
+
+## Phase 06 — Smart Intelligence Centre
+
+Workspace reads privacy-preserving aggregate metrics and performs independent policy approval. Holding sends only bounded outcome/latency/provider and provider-reported usage metadata after streaming, with opt-in flags and best-effort delivery. No prompts, outputs or customer records are used as telemetry. Provider credentials stay in server settings. Runtime control can only select configured providers, restrict fallback and approve the exact deployed knowledge index; the immutable source catalogue remains authoritative. See Workspace's `docs/SMART_PHASE_06_RELEASE.md`.
+
+The new offline benchmark combines curated multilingual intents, separate catalogue coverage and more difficult challenge cases. Run `node scripts/smart-benchmark.mjs --write-report` for lexical baseline. Run `--hybrid` only with the explicit isolated Workspace target, populated index and approved embedding credentials. `--upload` uses the distinct index token and uploads scores, not questions. The challenge cases expose remaining lexical weaknesses; a lexical score is not hybrid performance or final answer accuracy. Benchmark output is synthetic developer-authored evidence requiring native-speaker and independent human validation before rollout. The hybrid release must meet the separate challenge gate, not only aggregate recall.

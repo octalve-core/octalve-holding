@@ -1,3 +1,5 @@
+import { localizedIntent } from "./locale-intents";
+import type { MetricSink, RuntimePolicy } from "./telemetry";
 import { semanticSearch, corpusVersion } from "./workspace";
 import {
   FOUNDER_KNOWLEDGE_ID,
@@ -85,7 +87,24 @@ const humanSupport = (q: string) =>
   );
 
 export function rankKnowledge(query: string): Ranked[] {
-  const q = normalize(query);
+  let q = localizedIntent(normalize(query));
+  const explicitModel =
+    /\b(octalve (lab|leap|consult|suite|cloud|vault|node|one)|compare|versus|vs)\b/.test(
+      q,
+    );
+  if (
+    !explicitModel &&
+    /\b(host|hosting|hosted)\b/.test(q) &&
+    /\b(website|site|web|domain)\b/.test(q) &&
+    !/\b(build|design|develop|redesign)\b/.test(q)
+  )
+    q += " octalve cloud web hosting";
+  if (
+    !explicitModel &&
+    /\b(automate|automating|automated)\b/.test(q) &&
+    /\b(business|process|processes|workflow|workflows)\b/.test(q)
+  )
+    q += " octalve one automation";
   if (!q) return [];
   if (supportPrivate(q))
     return (
@@ -240,7 +259,10 @@ export function rankKnowledge(query: string): Ranked[] {
 export async function retrieveWebsiteContext(
   query: string,
   signal?: AbortSignal,
+  onMetric?: MetricSink,
+  policy?: RuntimePolicy | null,
 ) {
+  let hybridUsed = false;
   let ranked = rankKnowledge(query);
   // Exact facts, named models, price and account intents must not be displaced by semantic similarity.
   if (
@@ -249,7 +271,8 @@ export async function retrieveWebsiteContext(
       normalize(query),
     )
   ) {
-    const semantic = await semanticSearch(query, signal);
+    const semantic = await semanticSearch(query, signal, onMetric, policy);
+
     const scores = new Map(
       ranked.map((r, i) => [r.doc.id, { ...r, fusion: 1 / (60 + i + 1) }]),
     );
@@ -261,6 +284,7 @@ export async function retrieveWebsiteContext(
           (d.kind === "model" || d.kind === "company" || d.kind === "support"),
       );
       if (!doc) continue;
+      hybridUsed = true;
       const existing = scores.get(doc.id);
       scores.set(doc.id, {
         doc,
@@ -292,6 +316,7 @@ export async function retrieveWebsiteContext(
     strongMatch: !!ranked[0] && (ranked[0].exact || ranked[0].score >= 12),
     documents: docs,
     corpusVersion,
+    retrievalMode: hybridUsed ? ("hybrid" as const) : ("lexical" as const),
   };
 }
 

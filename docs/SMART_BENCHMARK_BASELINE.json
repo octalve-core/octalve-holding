@@ -1,0 +1,205 @@
+{
+  "version": "5d0f1d051eb62ef846c6bb96266922865dd0561ab1c1c8712bf5a2306bdef017",
+  "datasetHash": "679a8034e0dffc6e80b1b01d62455dd0a514dce455dcecdea28f17bc75d5c81c",
+  "mode": "lexical",
+  "overall": {
+    "count": 317,
+    "recall": 0.9459459459459459,
+    "mrr": 0.933277027027027,
+    "abstention": 1
+  },
+  "locales": [
+    {
+      "locale": "en",
+      "count": 173,
+      "recall": 0.9760479041916168,
+      "mrr": 0.9535928143712575,
+      "abstention": 1
+    },
+    {
+      "locale": "ha",
+      "count": 48,
+      "recall": 0.9069767441860465,
+      "mrr": 0.9069767441860465,
+      "abstention": 1
+    },
+    {
+      "locale": "yo",
+      "count": 48,
+      "recall": 0.9069767441860465,
+      "mrr": 0.9069767441860465,
+      "abstention": 1
+    },
+    {
+      "locale": "fr",
+      "count": 48,
+      "recall": 0.9069767441860465,
+      "mrr": 0.9069767441860465,
+      "abstention": 1
+    }
+  ],
+  "curated": {
+    "count": 172,
+    "recall": 1,
+    "mrr": 1,
+    "abstention": 1
+  },
+  "challenge": {
+    "count": 25,
+    "recall": 0.2,
+    "mrr": 0.1125,
+    "abstention": 1
+  },
+  "catalogue": {
+    "count": 120,
+    "recall": 1,
+    "mrr": 0.9833333333333333,
+    "abstention": null
+  },
+  "hybridHitCases": 0,
+  "failed": [
+    {
+      "locale": "en",
+      "query": "My small company needs someone to guide its long term direction.",
+      "expected": [
+        "model-consult"
+      ],
+      "retrieved": [
+        "support"
+      ]
+    },
+    {
+      "locale": "en",
+      "query": "I want to legally form a company before signing a contract.",
+      "expected": [
+        "model-leap"
+      ],
+      "retrieved": []
+    },
+    {
+      "locale": "en",
+      "query": "I keep doing the same manual tasks in several departments.",
+      "expected": [
+        "model-one"
+      ],
+      "retrieved": [
+        "model-cloud"
+      ]
+    },
+    {
+      "locale": "en",
+      "query": "Can a real member of your team assist me?",
+      "expected": [
+        "support"
+      ],
+      "retrieved": [
+        "leadership",
+        "leader-arowolo-aminat"
+      ]
+    },
+    {
+      "locale": "ha",
+      "query": "Ina son alamar kasuwanci ta zama mai kyau.",
+      "expected": [
+        "model-lab"
+      ],
+      "retrieved": []
+    },
+    {
+      "locale": "ha",
+      "query": "Ina bukatar a taimaka min tsara yadda kamfani zai bunkasa.",
+      "expected": [
+        "model-consult"
+      ],
+      "retrieved": []
+    },
+    {
+      "locale": "ha",
+      "query": "Ina son kafa kamfani bisa doka.",
+      "expected": [
+        "model-leap"
+      ],
+      "retrieved": []
+    },
+    {
+      "locale": "ha",
+      "query": "Ina son rage aikin hannu da muke yi kullum.",
+      "expected": [
+        "model-one"
+      ],
+      "retrieved": []
+    },
+    {
+      "locale": "yo",
+      "query": "Mo fe ki awon eniyan mo ami ile ise mi.",
+      "expected": [
+        "model-lab"
+      ],
+      "retrieved": [
+        "workspace",
+        "support"
+      ]
+    },
+    {
+      "locale": "yo",
+      "query": "Mo nilo itosona lati mu ile ise mi dagba.",
+      "expected": [
+        "model-consult"
+      ],
+      "retrieved": [
+        "workspace",
+        "support"
+      ]
+    },
+    {
+      "locale": "yo",
+      "query": "Mo fe da ile ise sile ni ona ti ofin gba.",
+      "expected": [
+        "model-leap"
+      ],
+      "retrieved": []
+    },
+    {
+      "locale": "yo",
+      "query": "Mo fe ki ero ran wa lowo lati dinku ise owo wa.",
+      "expected": [
+        "model-one"
+      ],
+      "retrieved": []
+    },
+    {
+      "locale": "fr",
+      "query": "Je souhaite une identité visuelle reconnaissable pour ma marque.",
+      "expected": [
+        "model-lab"
+      ],
+      "retrieved": []
+    },
+    {
+      "locale": "fr",
+      "query": "J’ai besoin d’aide pour définir la direction de mon entreprise.",
+      "expected": [
+        "model-consult"
+      ],
+      "retrieved": [
+        "model-one"
+      ]
+    },
+    {
+      "locale": "fr",
+      "query": "Je souhaite constituer une société en toute légalité.",
+      "expected": [
+        "model-leap"
+      ],
+      "retrieved": []
+    },
+    {
+      "locale": "fr",
+      "query": "Je veux réduire les tâches manuelles répétitives de mon équipe.",
+      "expected": [
+        "model-one"
+      ],
+      "retrieved": []
+    }
+  ]
+}
