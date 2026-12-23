@@ -1,8 +1,16 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   reactCompiler: true,
+  async redirects() {
+    return [
+      {
+        source: "/leadership/olamide-ismail",
+        destination: "/leadership/ismail-aminullahi-olamide",
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

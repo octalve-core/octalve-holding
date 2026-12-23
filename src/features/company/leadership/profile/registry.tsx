@@ -1,11 +1,12 @@
 import { notFound } from "next/navigation";
+import { founderProfileSlug } from "../profiles";
 
 import { OlamideIsmailProfilePage } from "./sections/olamide-ismail/page";
 import { AdedotunIdowuProfilePage } from "./sections/adedotun-idowu/page";
 import { ArowoloAminatProfilePage } from "./sections/arowolo-aminat/page";
 
 const leadershipProfileRegistry = {
-  "olamide-ismail": OlamideIsmailProfilePage,
+  [founderProfileSlug]: OlamideIsmailProfilePage,
   "adedotun-idowu": AdedotunIdowuProfilePage,
   "arowolo-aminat": ArowoloAminatProfilePage,
 } as const;
@@ -13,11 +14,11 @@ const leadershipProfileRegistry = {
 type LeadershipProfileSlug = keyof typeof leadershipProfileRegistry;
 
 export function renderLeadershipProfile(slug: string) {
-  const ProfilePage = leadershipProfileRegistry[slug as LeadershipProfileSlug];
-
-  if (!ProfilePage) {
+  if (!Object.hasOwn(leadershipProfileRegistry, slug)) {
     notFound();
   }
+
+  const ProfilePage = leadershipProfileRegistry[slug as LeadershipProfileSlug];
 
   return <ProfilePage />;
 }

@@ -15,9 +15,13 @@ export const leadershipPageContent = {
     "Meet the leadership team driving strategy, execution, innovation, and growth across the Octalve ecosystem.",
 };
 
+/** Public canonical path shared by the profile, directory, and Smart. */
+export const founderProfileSlug = "ismail-aminullahi-olamide";
+export const founderProfilePath = `/leadership/${founderProfileSlug}`;
+
 /** Public, editorially maintained founder information shared by the site and Smart. */
 export const founderProfile: LeadershipProfile = {
-  slug: "olamide-ismail",
+  slug: founderProfileSlug,
   name: "Ismail Aminullahi Olamide",
   role: "Founder and CEO",
   shortBio:
@@ -36,7 +40,7 @@ export const founderDetails = {
   executiveTitle: "Founder and Chief Executive Officer",
   biography: [
     "His approach brings together analytical thinking, business strategy and practical technology delivery. Rather than treating digital transformation as a collection of isolated services, he focuses on building connected systems that help organisations develop their brands, reach customers and operate more effectively.",
-    "Beyond Octalve, his work in education and community development reflects a wider commitment to entrepreneurship, learning and creating opportunities for young people. He brings this perspective to the development of solutions that address the needs of African businesses while aspiring to global standards.",
+    "Beyond Octalve, his work in business mentoring and community development reflects a wider commitment to entrepreneurship, learning and creating opportunities for young people. He brings this perspective to the development of solutions that address the needs of African businesses while aspiring to global standards.",
   ],
   leadership: {
     heading: "Technology must translate into opportunity.",
@@ -85,7 +89,7 @@ export const founderDetails = {
   community: [
     { title: "Founder and President", organisation: "IAMimpact Foundation" },
     { title: "Co-Founder", organisation: "Youths Impact Centre Africa" },
-    { title: "Proprietor", organisation: "ADAB Scholars’ Academy" },
+    { title: "Business Counselor", organisation: "MicroMentor" },
   ],
 };
 

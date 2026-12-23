@@ -1,4 +1,4 @@
-import { founderProfile } from "../profiles";
+import { founderProfile, founderProfilePath } from "../profiles";
 
 export type LeadershipStripItem = {
   label: string;
@@ -12,7 +12,7 @@ export const leadershipStripLinks: LeadershipStripItem[] = [
   },
   {
     label: founderProfile.name,
-    href: "/leadership/olamide-ismail",
+    href: founderProfilePath,
   },
   {
     label: "Adedotun Idowu",
