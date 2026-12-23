@@ -7,7 +7,11 @@ import {
   pricingSections,
 } from "../../../features/models/suite-pricing/pricing-data";
 import { vaultCatalog } from "../../../features/models/vault/data/vault-catalog";
-import { leadershipProfiles } from "../../../features/company/leadership/profiles";
+import {
+  founderDetails,
+  founderProfile,
+  leadershipProfiles,
+} from "../../../features/company/leadership/profiles";
 import {
   websiteProjects,
   brandingProjectData,
@@ -172,7 +176,22 @@ const leadership: DocumentInput[] = leadershipProfiles.map((p) => ({
           "octalve ceo",
         ]
       : [p.name, p.role, `octalve ${p.role.toLowerCase()}`],
-  text: `${p.name} is ${p.role} of Octalve. ${p.shortBio}\n${p.intro}\nResponsibilities: ${p.responsibilities.join(" ")}`,
+  text: [
+    p.slug === founderProfile.slug
+      ? p.shortBio
+      : `${p.name} is ${p.role} of Octalve. ${p.shortBio}`,
+    p.intro,
+    `Responsibilities: ${p.responsibilities.join(" ")}`,
+    ...(p.slug === founderProfile.slug
+      ? [
+          ...founderDetails.biography,
+          founderDetails.leadership.description,
+          founderDetails.purpose.description,
+          `Education and professional development: ${founderDetails.credentials.map((item) => [item.title, item.organisation, item.year].filter(Boolean).join(", ")).join("; ")}.`,
+          `Community and education leadership: ${founderDetails.community.map((item) => `${item.title}, ${item.organisation}`).join("; ")}.`,
+        ]
+      : []),
+  ].join("\n"),
   source: "src/features/company/leadership/profiles.ts",
 }));
 

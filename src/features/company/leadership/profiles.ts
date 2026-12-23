@@ -15,22 +15,82 @@ export const leadershipPageContent = {
     "Meet the leadership team driving strategy, execution, innovation, and growth across the Octalve ecosystem.",
 };
 
-export const leadershipProfiles: LeadershipProfile[] = [
-  {
-    slug: "olamide-ismail",
-    name: "Ismail Aminullahi Olamide",
-    role: "Founder and CEO",
-    shortBio:
-      "Ismail Aminullahi Olamide leads Octalve with a clear focus on building high-value digital systems, growth infrastructure, and modern business solutions for ambitious brands and organizations.",
-    intro:
-      "As Founder and CEO, he oversees the company’s strategic direction, product vision, partnerships, and execution culture. His work centers on helping businesses launch stronger, operate smarter, and scale with better brand, web, software, and growth systems.",
-    responsibilities: [
-      "Define and lead Octalve’s long-term vision, positioning, and expansion strategy.",
-      "Oversee business development, partnerships, and growth opportunities across all Octalve models.",
-      "Guide product, brand, and service direction to ensure quality and market relevance.",
-      "Lead high-level execution, decision-making, and innovation across teams and initiatives.",
+/** Public, editorially maintained founder information shared by the site and Smart. */
+export const founderProfile: LeadershipProfile = {
+  slug: "olamide-ismail",
+  name: "Ismail Aminullahi Olamide",
+  role: "Founder and CEO",
+  shortBio:
+    "Ismail Aminullahi Olamide is a Nigerian entrepreneur and technology leader, and the Founder and Chief Executive Officer of Octalve. He leads the development of an integrated digital growth ecosystem for businesses and institutions.",
+  intro:
+    "As CEO, he directs Octalve’s strategy, product development, partnerships and execution. His work spans business advisory, brand development, digital platforms, software, automation and technology infrastructure, connecting these capabilities to practical business needs.",
+  responsibilities: [
+    "Set the long-term strategy and direction of the Octalve ecosystem.",
+    "Guide product development, digital infrastructure and service innovation.",
+    "Build strategic partnerships and expand opportunities for businesses and institutions.",
+    "Foster a culture of accountability, quality and disciplined execution.",
+  ],
+};
+
+export const founderDetails = {
+  executiveTitle: "Founder and Chief Executive Officer",
+  biography: [
+    "His approach brings together analytical thinking, business strategy and practical technology delivery. Rather than treating digital transformation as a collection of isolated services, he focuses on building connected systems that help organisations develop their brands, reach customers and operate more effectively.",
+    "Beyond Octalve, his work in education and community development reflects a wider commitment to entrepreneurship, learning and creating opportunities for young people. He brings this perspective to the development of solutions that address the needs of African businesses while aspiring to global standards.",
+  ],
+  leadership: {
+    heading: "Technology must translate into opportunity.",
+    description:
+      "His leadership approach centres on understanding the real challenges facing businesses, building solutions with purpose, and developing the people and systems needed to deliver consistently. Growth, in this approach, is not just about visibility but about stronger capabilities and long-term value.",
+    priorities: [
+      {
+        title: "Strategy & execution",
+        description:
+          "Connect clear business objectives with practical, accountable delivery.",
+      },
+      {
+        title: "Product & innovation",
+        description:
+          "Build dependable digital products that make business operations simpler and more effective.",
+      },
+      {
+        title: "People & opportunity",
+        description:
+          "Support skills development, entrepreneurship and access to the digital economy.",
+      },
     ],
   },
+  purpose: {
+    heading: "Building an Africa-led digital growth ecosystem.",
+    description:
+      "Octalve’s ambition is to make professional digital capabilities more accessible to ambitious businesses and institutions, connecting strategy, creative work, software and infrastructure so organisations can grow with confidence.",
+  },
+  credentials: [
+    {
+      title: "B.Tech, Applied Geophysics",
+      organisation: "Federal University of Technology, Akure (FUTA)",
+      year: "2025",
+    },
+    {
+      title: "Google Project Management Certificate",
+      organisation: "Google",
+      year: "2024",
+    },
+    {
+      title: "Aspire Institute alumnus",
+      organisation: "Aspire Institute",
+      year: "",
+    },
+  ],
+  community: [
+    { title: "Founder and President", organisation: "IAMimpact Foundation" },
+    { title: "Co-Founder", organisation: "Youths Impact Centre Africa" },
+    { title: "Proprietor", organisation: "ADAB Scholars’ Academy" },
+  ],
+};
+
+export const leadershipProfiles: LeadershipProfile[] = [
+  founderProfile,
   {
     slug: "adedotun-idowu",
     name: "Adedotun Idowu",
