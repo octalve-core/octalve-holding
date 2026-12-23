@@ -134,6 +134,7 @@ export async function POST(request: NextRequest) {
           if (signal.aborted) throw new Error("Request cancelled");
           send("meta", {
             sources: retrieval.sources,
+            knowledgeVersion: retrieval.corpusVersion,
             mode: retrieval.strongMatch ? "website-first" : "fallback-guided",
             prompts:
               retrieval.documents[0]?.id === "workspace"
