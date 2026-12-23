@@ -105,7 +105,13 @@ export async function embed(
       }),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });
-    if (!result.ok) throw new Error("Embedding provider failed");
+    if (!result.ok) {
+      // Never log provider bodies or exception messages: they can echo credentials or inputs.
+      const error = await result.json().catch(() => null);
+      const known = new Set(["insufficient_quota", "invalid_api_key", "rate_limit_exceeded", "model_not_found", "invalid_request_error", "permission_denied", "billing_hard_limit_reached", "invalid_api_key", "account_deactivated"]);
+      const code = [error?.error?.code, error?.error?.type].find((value) => typeof value === "string" && known.has(value)) ?? "unclassified";
+      throw new Error(`Embedding provider failed (HTTP ${result.status}, ${code})`);
+    }
     const json = await result.json();
     inputTokens = usageCount(json.usage?.prompt_tokens);
     const data = json.data;

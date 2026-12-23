@@ -747,3 +747,19 @@ test("provider metering records only numerical reported usage, not conversation"
       else process.env[k] = prior[k];
   }
 });
+
+
+test("embedding provider errors report a safe status and code without echoing secrets", async () => {
+  const { embed } = require(path.join(output, "lib/ai/workspace.js"));
+  const previousFetch = global.fetch, previousKey = process.env.SMART_EMBEDDING_API_KEY;
+  try {
+    process.env.SMART_EMBEDDING_API_KEY = "synthetic-test-key";
+    global.fetch = async () => new Response(JSON.stringify({error:{code:"insufficient_quota",message:"sensitive upstream error"}}),{status:429});
+    await assert.rejects(embed(["synthetic public input"]), (error) => error.message.includes("HTTP 429, insufficient_quota") && !error.message.includes("sensitive upstream error"));
+    global.fetch = async () => new Response(JSON.stringify({error:{code:"untrusted-key-like-value",message:"another secret"}}),{status:401});
+    await assert.rejects(embed(["synthetic public input"]), (error) => error.message.includes("HTTP 401, unclassified") && !error.message.includes("untrusted-key-like-value"));
+  } finally {
+    global.fetch=previousFetch;
+    if(previousKey===undefined) delete process.env.SMART_EMBEDDING_API_KEY;else process.env.SMART_EMBEDDING_API_KEY=previousKey;
+  }
+});
