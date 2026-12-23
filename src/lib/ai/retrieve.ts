@@ -1,17 +1,4 @@
-import { load } from "cheerio";
-
-type SourceConfig = {
-  label: string;
-  baseUrl: string;
-};
-
-type PageChunk = {
-  site: string;
-  url: string;
-  title: string;
-  text: string;
-  score: number;
-};
+import { PUBLIC_KNOWLEDGE, type PublicDocument } from "./knowledge/catalog";
 
 export type RetrievedSource = {
   site: string;
@@ -19,682 +6,358 @@ export type RetrievedSource = {
   url: string;
   path: string;
 };
+export type ChatMessage = { role: "user" | "assistant"; content: string };
 
-type CachedEntry = {
-  expiresAt: number;
-  chunks: PageChunk[];
-  discoveredSiteBaseUrls: string[];
-};
-
-const DEFAULT_SEED_URLS = ["https://octalve.com", "https://octalve.cloud"];
-
-const STOP_WORDS = new Set([
-  "the",
-  "and",
-  "for",
-  "with",
-  "that",
-  "this",
-  "from",
-  "your",
-  "have",
-  "what",
-  "about",
-  "into",
-  "our",
-  "you",
-  "are",
-  "can",
-  "how",
-  "who",
-  "why",
-  "when",
-  "where",
-  "their",
-  "them",
-  "will",
-  "does",
-  "need",
-  "want",
-  "tell",
-  "more",
-  "like",
-  "just",
-  "make",
-  "help",
-  "please",
-]);
-
-const CACHE_TTL_MS = Number(process.env.OCTALVE_CRAWL_TTL_MS ?? 1000 * 60 * 60);
-const FETCH_TIMEOUT_MS = Number(process.env.OCTALVE_FETCH_TIMEOUT_MS ?? 6000);
-const MAX_SITEMAP_FILES = Number(process.env.OCTALVE_MAX_SITEMAP_FILES ?? 8);
-const MAX_URLS_PER_SITE = Number(process.env.OCTALVE_MAX_URLS_PER_SITE ?? 8);
-const MAX_DISCOVERED_SITES = Number(
-  process.env.OCTALVE_MAX_DISCOVERED_SITES ?? 2,
+const stop = new Set(
+  "a an the and or to of for in on is are was were what who which how where when why do does did can could would should me my you your us our it its they their this that these those tell please want need know about more much give show help with from have has octalve company business package packages plan plans service services price prices cost costing pricing pay payment".split(
+    " ",
+  ),
 );
-const MAX_CHUNKS_PER_SITE = Number(
-  process.env.OCTALVE_MAX_CHUNKS_PER_SITE ?? 120,
-);
-
-declare global {
-  var __octalve_site_cache__: Map<string, CachedEntry> | undefined;
-
-  var __octalve_site_refreshes__: Map<string, Promise<CachedEntry>> | undefined;
-}
-
-const siteCache =
-  global.__octalve_site_cache__ ?? new Map<string, CachedEntry>();
-
-if (!global.__octalve_site_cache__) {
-  global.__octalve_site_cache__ = siteCache;
-}
-
-const siteRefreshes =
-  global.__octalve_site_refreshes__ ?? new Map<string, Promise<CachedEntry>>();
-
-if (!global.__octalve_site_refreshes__) {
-  global.__octalve_site_refreshes__ = siteRefreshes;
-}
-
-function unique<T>(items: T[]) {
-  return [...new Set(items)];
-}
-
-function normalizeText(value: string) {
-  return value
+export const normalize = (s: string) =>
+  s
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
-    .replace(/[^\w\s/-]/g, " ")
-    .replace(/\s+/g, " ")
+    .replace(/[^a-z0-9]+/g, " ")
     .trim();
-}
-
-function countOccurrences(haystack: string, needle: string) {
-  if (!needle) return 0;
-  return haystack.split(needle).length - 1;
-}
-
-function extractQueryTerms(query: string) {
-  return normalizeText(query)
+const tokens = (s: string) =>
+  normalize(s)
     .split(" ")
-    .filter((term) => term.length > 2 && !STOP_WORDS.has(term));
-}
-
-function expandQueryTerms(query: string) {
-  const normalized = normalizeText(query);
-  const terms = new Set(extractQueryTerms(query));
-
-  const groups: Array<{ match: RegExp; words: string[] }> = [
-    {
-      match: /\b(chatbot|assistant|ai|automation|bot|receptionist)\b/,
-      words: [
-        "chatbot",
-        "assistant",
-        "automation",
-        "ai",
-        "support",
-        "workflow",
-        "receptionist",
-      ],
-    },
-    {
-      match: /\b(website|web|site|landing|frontend|redesign)\b/,
-      words: ["website", "web", "landing", "design", "development", "frontend"],
-    },
-    {
-      match: /\b(brand|branding|logo|identity|rebrand)\b/,
-      words: ["branding", "brand", "identity", "logo", "visual", "positioning"],
-    },
-    {
-      match: /\b(strategy|growth|sales|positioning|offer|consult)\b/,
-      words: ["strategy", "growth", "sales", "consult", "positioning", "offer"],
-    },
-    {
-      match: /\b(cloud|hosting|server|domain|ssl|email|migration)\b/,
-      words: [
-        "cloud",
-        "hosting",
-        "server",
-        "domain",
-        "ssl",
-        "email",
-        "migration",
-      ],
-    },
-    {
-      match: /\b(system|suite|workflow|crm|operations|process)\b/,
-      words: ["suite", "system", "workflow", "operations", "process", "crm"],
-    },
-  ];
-
-  for (const group of groups) {
-    if (group.match.test(normalized)) {
-      group.words.forEach((word) => terms.add(word));
-    }
-  }
-
-  return [...terms];
-}
-
-function safeUrl(input: string, base?: string) {
-  try {
-    return new URL(input, base);
-  } catch {
-    return null;
-  }
-}
-
-function normalizeBaseUrl(input: string) {
-  const url = safeUrl(input.startsWith("http") ? input : `https://${input}`);
-  if (!url) return null;
-  return url.origin.replace(/\/$/, "");
-}
-
-function normalizePageUrl(input: string, base?: string) {
-  const url = safeUrl(input, base);
-  if (!url) return null;
-
-  url.hash = "";
-  url.search = "";
-
-  if (url.pathname.length > 1 && url.pathname.endsWith("/")) {
-    url.pathname = url.pathname.slice(0, -1);
-  }
-
-  return url.toString();
-}
-
-function isOctalveOwnedHost(hostname: string) {
-  const parts = hostname.toLowerCase().split(".").filter(Boolean);
-  const octalveIndex = parts.lastIndexOf("octalve");
-
-  if (octalveIndex === -1) return false;
-
-  const tail = parts.slice(octalveIndex + 1);
-  return tail.length >= 1 && tail.length <= 2;
-}
-
-function isOctalveOwnedUrl(input: string) {
-  const url = safeUrl(input);
-  return !!url && isOctalveOwnedHost(url.hostname);
-}
-
-function makeSiteLabel(baseUrl: string) {
-  const url = safeUrl(baseUrl);
-  const host = url?.hostname.replace(/^www\./, "") ?? baseUrl;
-
-  if (host === "octalve.com") return "Octalve";
-  if (host === "octalve.cloud") return "Octalve Cloud";
-
-  const parts = host.split(".");
-  const octalveIndex = parts.lastIndexOf("octalve");
-
-  if (octalveIndex > 0) {
-    const sub = parts.slice(0, octalveIndex).join(".");
-    if (sub) {
-      return sub
-        .split(".")
-        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-        .join(" ");
-    }
-  }
-
-  return host;
-}
-
-function getSeedSites(): SourceConfig[] {
-  const envUrls = process.env.OCTALVE_AI_SEED_URLS?.split(/[,\n]/)
-    .map((value) => value.trim())
-    .filter(Boolean);
-
-  const urls = unique(envUrls?.length ? envUrls : DEFAULT_SEED_URLS)
-    .map((value) => normalizeBaseUrl(value))
-    .filter((value): value is string => !!value)
-    .filter((value) => isOctalveOwnedUrl(value));
-
-  return urls.map((baseUrl) => ({
-    label: makeSiteLabel(baseUrl),
-    baseUrl,
-  }));
-}
-
-function looksLikeSitemap(url: string) {
-  return /sitemap.*\.xml$|\.xml$/i.test(url);
-}
-
-function isCrawlablePageUrl(url: string) {
-  const parsed = safeUrl(url);
-  if (!parsed) return false;
-
-  if (!/^https?:$/i.test(parsed.protocol)) return false;
-  if (!isOctalveOwnedHost(parsed.hostname)) return false;
-  if (/^\/api(\/|$)/i.test(parsed.pathname)) return false;
-
-  if (
-    /\.(png|jpe?g|gif|svg|webp|ico|css|js|mjs|map|json|pdf|zip|gz|woff2?|ttf|eot|mp4|mp3|avi|mov)$/i.test(
-      parsed.pathname,
-    )
-  ) {
-    return false;
-  }
-
-  return true;
-}
-
-function scoreUrlForCrawl(url: string) {
-  const parsed = safeUrl(url);
-  if (!parsed) return -100;
-
-  const path = parsed.pathname.toLowerCase();
-  const segments = path.split("/").filter(Boolean);
-
-  let score = 0;
-
-  if (path === "/" || path === "") score += 24;
-  if (
-    /\b(service|services|model|models|solution|solutions|pricing|plans?)\b/.test(
-      path,
-    )
-  ) {
-    score += 18;
-  }
-  if (
-    /\b(cloud|hosting|domain|email|ssl|security|server|migration)\b/.test(path)
-  ) {
-    score += 18;
-  }
-  if (
-    /\b(website|branding|strategy|consult|chatbot|automation|system|suite)\b/.test(
-      path,
-    )
-  ) {
-    score += 16;
-  }
-  if (/\b(blog|post|news|privacy|terms|policy|legal|author|tag)\b/.test(path)) {
-    score -= 18;
-  }
-
-  score -= segments.length * 1.5;
-
-  return score;
-}
-
-async function safeFetch(url: string) {
-  const response = await fetch(url, {
-    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    headers: {
-      "User-Agent": "OctalveSmartCrawler/1.0",
-      Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    },
-    cache: "no-store",
-  });
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch ${url}: ${response.status}`);
-  }
-
-  return response.text();
-}
-
-function extractLocsFromXml(xml: string) {
-  return [...xml.matchAll(/<loc>(.*?)<\/loc>/gi)]
-    .map((match) => match[1]?.trim())
-    .filter((value): value is string => !!value);
-}
-
-function extractSitemapUrlsFromRobots(robotsText: string) {
-  return robotsText
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => /^sitemap:/i.test(line))
-    .map((line) => line.replace(/^sitemap:\s*/i, "").trim())
-    .filter(Boolean);
-}
-
-function extractPageLinks(html: string, baseUrl: string) {
-  const $ = load(html);
-  const links = $("a[href]")
-    .map((_, el) => $(el).attr("href")?.trim())
-    .get()
-    .filter(Boolean)
-    .map((href) => normalizePageUrl(href!, baseUrl))
-    .filter((value): value is string => !!value);
-
-  return unique(links);
-}
-
-async function discoverSiteInventory(baseUrl: string) {
-  const pageUrls = new Set<string>([baseUrl]);
-  const discoveredSiteBaseUrls = new Set<string>();
-
-  const sitemapQueue: string[] = unique([
-    `${baseUrl}/sitemap.xml`,
-    `${baseUrl}/sitemap_index.xml`,
-  ]);
-
-  try {
-    const robotsText = await safeFetch(`${baseUrl}/robots.txt`);
-    extractSitemapUrlsFromRobots(robotsText).forEach((url) => {
-      const normalized = normalizePageUrl(url, baseUrl);
-      if (normalized) sitemapQueue.push(normalized);
-    });
-  } catch {
-    // ignore robots issues
-  }
-
-  const seenSitemaps = new Set<string>();
-
-  while (sitemapQueue.length > 0 && seenSitemaps.size < MAX_SITEMAP_FILES) {
-    const sitemapUrl = sitemapQueue.shift();
-    if (!sitemapUrl || seenSitemaps.has(sitemapUrl)) continue;
-
-    seenSitemaps.add(sitemapUrl);
-
-    try {
-      const xml = await safeFetch(sitemapUrl);
-      const locs = extractLocsFromXml(xml);
-
-      for (const loc of locs) {
-        const normalized = normalizePageUrl(loc, baseUrl);
-        if (!normalized || !isOctalveOwnedUrl(normalized)) continue;
-
-        const normalizedBase = normalizeBaseUrl(normalized);
-        if (normalizedBase) {
-          discoveredSiteBaseUrls.add(normalizedBase);
-        }
-
-        if (looksLikeSitemap(normalized) && !seenSitemaps.has(normalized)) {
-          sitemapQueue.push(normalized);
-          continue;
-        }
-
-        if (isCrawlablePageUrl(normalized)) {
-          pageUrls.add(normalized);
-        }
-      }
-    } catch {
-      // ignore sitemap fetch issues
-    }
-  }
-
-  try {
-    const homepageHtml = await safeFetch(baseUrl);
-    const links = extractPageLinks(homepageHtml, baseUrl);
-
-    for (const link of links) {
-      if (!isOctalveOwnedUrl(link)) continue;
-
-      const normalizedBase = normalizeBaseUrl(link);
-      if (normalizedBase) {
-        discoveredSiteBaseUrls.add(normalizedBase);
-      }
-
-      if (isCrawlablePageUrl(link)) {
-        pageUrls.add(link);
-      }
-    }
-  } catch {
-    // ignore homepage discovery issues
-  }
-
-  const prioritizedUrls = [...pageUrls]
-    .sort((a, b) => scoreUrlForCrawl(b) - scoreUrlForCrawl(a))
-    .slice(0, MAX_URLS_PER_SITE);
-
-  return {
-    pageUrls: prioritizedUrls,
-    discoveredSiteBaseUrls: unique([...discoveredSiteBaseUrls]).filter(
-      (siteUrl) => siteUrl !== baseUrl,
-    ),
-  };
-}
-
-function htmlToUsefulText(html: string) {
-  const $ = load(html);
-
-  $("script, style, noscript, svg, iframe, form, nav, footer").remove();
-
-  const title =
-    $("title").first().text().trim() ||
-    $("h1").first().text().trim() ||
-    $("h2").first().text().trim();
-
-  const metaDescription =
-    $('meta[name="description"]').attr("content")?.trim() ||
-    $('meta[property="og:description"]').attr("content")?.trim() ||
-    "";
-
-  const mainRoot = $("main").length
-    ? $("main").first()
-    : $("article").length
-      ? $("article").first()
-      : $("body").first();
-
-  const rawPieces = mainRoot
-    .find("h1, h2, h3, p, li, blockquote")
-    .map((_, el) => $(el).text().trim())
-    .get()
-    .filter(Boolean)
-    .map((value) => value.replace(/\s+/g, " ").trim());
-
-  const dedupedPieces: string[] = [];
-  const seen = new Set<string>();
-
-  for (const piece of rawPieces) {
-    const normalized = normalizeText(piece);
-    if (!normalized || seen.has(normalized)) continue;
-    if (piece.length < 2) continue;
-
-    seen.add(normalized);
-    dedupedPieces.push(piece);
-  }
-
-  const text = [title, metaDescription, ...dedupedPieces]
-    .filter(Boolean)
-    .join("\n")
-    .replace(/\n{2,}/g, "\n")
-    .trim();
-
-  return {
-    title,
-    text,
-  };
-}
-
-function chunkText(
-  site: string,
-  url: string,
-  title: string,
-  text: string,
-): PageChunk[] {
-  const words = text.split(/\s+/).filter(Boolean);
-  const size = 120;
-  const overlap = 24;
-  const chunks: PageChunk[] = [];
-
-  for (let start = 0; start < words.length; start += size - overlap) {
-    const slice = words
-      .slice(start, start + size)
-      .join(" ")
-      .trim();
-    if (slice.length < 120) continue;
-
-    chunks.push({
-      site,
-      url,
-      title,
-      text: slice,
-      score: 0,
-    });
-  }
-
-  return chunks;
-}
-
-function scoreChunk(chunk: PageChunk, query: string) {
-  const expandedTerms = expandQueryTerms(query);
-  const normalizedChunk = normalizeText(
-    `${chunk.title}\n${chunk.text}\n${chunk.url}`,
-  );
-  const normalizedUrl = normalizeText(chunk.url);
-  const normalizedQuery = normalizeText(query);
-
-  let score = 0;
-  let matchedTerms = 0;
-
-  for (const term of expandedTerms) {
-    const contentHits = countOccurrences(normalizedChunk, term);
-    const urlHits = countOccurrences(normalizedUrl, term);
-
-    if (contentHits > 0 || urlHits > 0) matchedTerms += 1;
-
-    score += Math.min(contentHits, 4) * 3;
-    score += Math.min(urlHits, 2) * 4;
-  }
-
-  score += matchedTerms * 4;
-
-  if (normalizedQuery && normalizedChunk.includes(normalizedQuery)) {
-    score += 18;
-  }
-
-  if (
-    /\b(service|solution|plan|pricing|model|benefit|process|workflow|growth|automation)\b/.test(
-      normalizedChunk,
-    )
-  ) {
-    score += 3;
-  }
-
-  if (/\b(blog|post|news|privacy|terms|policy|legal)\b/.test(normalizedUrl)) {
-    score -= 10;
-  }
-
-  if (normalizedChunk.includes("octalve")) {
-    score += 1;
-  }
-
-  return score;
-}
-
-function titleFromPath(path: string) {
-  if (!path || path === "/") return "Home";
-
-  return (
-    path
-      .replace(/^\/+/, "")
-      .split("/")
-      .filter(Boolean)
-      .pop()
-      ?.replace(/[-_]+/g, " ")
-      .replace(/\b\w/g, (char) => char.toUpperCase()) ?? "Page"
-  );
-}
-
-function pathFromUrl(url: string) {
-  const parsed = safeUrl(url);
-
-  if (!parsed) return "/";
-
-  return parsed.pathname === "" ? "/" : parsed.pathname;
-}
-
-async function buildSiteEntry(source: SourceConfig): Promise<CachedEntry> {
-  const inventory = await discoverSiteInventory(source.baseUrl);
-
-  const pages = await Promise.allSettled(
-    inventory.pageUrls.map(async (url) => {
-      const html = await safeFetch(url);
-      const { title, text } = htmlToUsefulText(html);
-      return chunkText(source.label, url, title, text);
-    }),
+    .filter((t) => t.length > 1 && !stop.has(t));
+const phrase = (s: string, p: string) =>
+  !!p && ` ${s} `.includes(` ${normalize(p)} `);
+const index = PUBLIC_KNOWLEDGE.map((doc) => ({
+  doc,
+  title: tokens(doc.title),
+  text: tokens(doc.text),
+  aliases: doc.aliases.map(normalize),
+}));
+const averageLength =
+  index.reduce((sum, x) => sum + x.text.length, 0) / index.length;
+const df = new Map<string, number>();
+for (const x of index)
+  for (const term of new Set([
+    ...x.title,
+    ...x.text,
+    ...x.aliases.flatMap(tokens),
+  ]))
+    df.set(term, (df.get(term) ?? 0) + 1);
+const idf = (term: string) =>
+  Math.log(
+    1 +
+      (index.length - (df.get(term) ?? 0) + 0.5) / ((df.get(term) ?? 0) + 0.5),
   );
 
-  const chunks = pages
-    .flatMap((result) => (result.status === "fulfilled" ? result.value : []))
-    .slice(0, MAX_CHUNKS_PER_SITE);
-
-  const entry: CachedEntry = {
-    expiresAt: Date.now() + CACHE_TTL_MS,
-    chunks,
-    discoveredSiteBaseUrls: inventory.discoveredSiteBaseUrls,
-  };
-
-  siteCache.set(source.baseUrl, entry);
-  return entry;
+/** Only inherit a preceding question for an explicitly referential follow-up. */
+export function buildRetrievalQuery(messages: ChatMessage[]) {
+  const user = messages.filter((m) => m.role === "user");
+  const latest = user.at(-1)?.content ?? "";
+  const q = normalize(latest);
+  const followup =
+    /^(and |what about (it|that|them)\b|how much (is it|does it cost|is that)\b|how much$|what (does it|is included|are included|about the price)\b|can (it|they)\b|tell me more\b|what s included\b)/.test(
+      q,
+    );
+  if (!followup || user.length < 2) return latest;
+  const earlier = [...user.slice(0, -1)]
+    .reverse()
+    .find((m) => tokens(m.content).length > 0);
+  return earlier ? `${latest}\n${earlier.content}` : latest;
 }
 
-function refreshSiteChunks(source: SourceConfig) {
-  const existing = siteRefreshes.get(source.baseUrl);
-  if (existing) return existing;
+type Ranked = { doc: PublicDocument; score: number; exact: boolean };
+const supportPrivate = (q: string) =>
+  /\b(my|our) (existing |current |pending |octalve )?(project|invoice|payment|account|deliverable|milestone|ticket|order|refund|password)s?\b/.test(
+    q,
+  ) ||
+  /\b(reset password|project status|check payment|track project|track order|forgot password)\b/.test(
+    q,
+  );
+const projectSupport = (q: string) =>
+  /\b(project|deliverable|milestone|workspace)\b/.test(q);
+const humanSupport = (q: string) =>
+  /\b(human (support|agent)|talk to (a )?(human|person|someone)|speak to (a )?(human|person|someone)|customer (service|support)|contact (octalve|support|a human)|office (address|location)|where is octalve|phone number|whatsapp number|email address|complaint)\b/.test(
+    q,
+  );
 
-  const refreshPromise = buildSiteEntry(source).finally(() => {
-    siteRefreshes.delete(source.baseUrl);
-  });
-
-  siteRefreshes.set(source.baseUrl, refreshPromise);
-  return refreshPromise;
-}
-
-async function fetchSiteChunks(source: SourceConfig) {
-  const cached = siteCache.get(source.baseUrl);
-
-  if (cached) {
-    if (cached.expiresAt <= Date.now()) {
-      void refreshSiteChunks(source);
-    }
-    return cached;
-  }
-
-  return await refreshSiteChunks(source);
+export function rankKnowledge(query: string): Ranked[] {
+  const q = normalize(query);
+  if (!q) return [];
+  if (supportPrivate(q))
+    return (
+      projectSupport(q) ? ["workspace", "support"] : ["support", "workspace"]
+    ).map((id) => ({
+      doc: PUBLIC_KNOWLEDGE.find((d) => d.id === id)!,
+      score: 100,
+      exact: true,
+    }));
+  if (humanSupport(q))
+    return ["support"].map((id) => ({
+      doc: PUBLIC_KNOWLEDGE.find((d) => d.id === id)!,
+      score: 100,
+      exact: true,
+    }));
+  const founder =
+    /\b(founder of octalve|octalve founder|octalve ceo|ceo of octalve|chief executive officer of octalve|who founded octalve|who (is|s) (the )?(founder|ceo|chief executive officer))\b/.test(
+      q,
+    ) || /^(founder|ceo)$/.test(q);
+  const workspace =
+    /\b(octalve workspace|client portal|project portal|workspace login|project management portal)\b/.test(
+      q,
+    ) || q === "workspace";
+  if (
+    workspace &&
+    !/\b(node|physical|coworking|co working|virtual office)\b/.test(q)
+  )
+    return ["workspace", "support"].map((id) => ({
+      doc: PUBLIC_KNOWLEDGE.find((d) => d.id === id)!,
+      score: 100,
+      exact: true,
+    }));
+  const qs = [...new Set(tokens(q))];
+  const namedModels = index
+    .filter(
+      (x) => x.doc.kind === "model" && x.doc.model && phrase(q, x.doc.model),
+    )
+    .map((x) => x.doc.model!);
+  const pricing =
+    /\b(prices?|pricing|cost|investment|how much|packages?|plans?|quote)\b/.test(
+      q,
+    );
+  const list =
+    /\b(all|list|compare|options|packages|plans|pricing|prices)\b/.test(q);
+  const portfolioIntent =
+    /\b(portfolio|projects (you|have|we)|case studies|previous work|past projects|work you have done|examples of work|client websites)\b/.test(
+      q,
+    );
+  const company =
+    /^(octalve|what is octalve|who is octalve|what (does|do) octalve do|tell me about octalve|about octalve|octalve ecosystem|octalve models|what are (the )?octalve models|what services does octalve (provide|offer|have)|what can octalve (do|help with)|what does octalve offer|what are octalve s services)$/.test(
+      q,
+    );
+  const ranked = index
+    .flatMap((x) => {
+      const d = x.doc;
+      if (founder && d.id === "leader-olamide-ismail")
+        return [{ doc: d, score: 100, exact: true }];
+      if (founder && !/\b(compare|team|leadership)\b/.test(q)) return [];
+      if (company)
+        return d.id === "company" ? [{ doc: d, score: 100, exact: true }] : [];
+      if (namedModels.length && d.model && !namedModels.includes(d.model))
+        return [];
+      if (
+        namedModels.length &&
+        d.id === "company" &&
+        !/\b(ecosystem|models|group)\b/.test(q)
+      )
+        return [];
+      if (
+        d.id === "leader-olamide-ismail" &&
+        !founder &&
+        !x.aliases.some((a) => phrase(q, a))
+      )
+        return [];
+      if (
+        d.kind === "portfolio" &&
+        d.id !== "portfolio" &&
+        !x.aliases.some((a) => phrase(q, a))
+      )
+        return [];
+      if (
+        d.id === "portfolio" &&
+        !portfolioIntent &&
+        !x.aliases.some((a) => phrase(q, a))
+      )
+        return [];
+      if (
+        d.model === "lab" &&
+        d.kind === "package" &&
+        /\bwebsite\b/.test(q) &&
+        !/\bbranding\b/.test(q) &&
+        !d.title.includes("Website")
+      )
+        return [];
+      if (
+        d.model === "lab" &&
+        d.kind === "package" &&
+        /\bbranding\b/.test(q) &&
+        !/\bwebsite\b/.test(q) &&
+        !d.title.includes("Branding")
+      )
+        return [];
+      const matches = qs.filter(
+        (t) =>
+          x.title.includes(t) ||
+          x.text.includes(t) ||
+          x.aliases.some((a) => tokens(a).includes(t)),
+      );
+      const exactAliases = x.aliases.filter(
+        (a) =>
+          phrase(q, a) &&
+          (a.split(" ").length > 1 || (a.length >= 4 && !stop.has(a))),
+      );
+      const exact = exactAliases.length > 0;
+      // Generic price/plan words are not evidence of a named offering.
+      if (
+        !matches.length &&
+        !exact &&
+        !(list && namedModels.includes(d.model ?? ""))
+      )
+        return [];
+      let score = 0;
+      for (const t of matches) {
+        const tf = x.text.filter((w) => w === t).length;
+        score +=
+          idf(t) *
+          (tf
+            ? (tf * 2.2) /
+              (tf + 1.2 * (0.25 + (0.75 * x.text.length) / averageLength))
+            : 0);
+        if (x.title.includes(t)) score += idf(t) * 2.1;
+        if (x.aliases.some((a) => tokens(a).includes(t))) score += idf(t) * 1.6;
+      }
+      score += exactAliases.reduce(
+        (best, a) => Math.max(best, a.split(" ").length * 5 + 4),
+        0,
+      );
+      if (namedModels.includes(d.model ?? ""))
+        score += d.kind === "model" ? 5 : pricing ? 4 : 0;
+      if (pricing && d.price && (exact || matches.length > 0)) score += 3;
+      if (!pricing && d.kind === "package" && !exact) score *= 0.7;
+      if (!pricing && d.id === "support") score *= 0.55;
+      return [{ doc: d, score, exact }];
+    })
+    .filter((r) => r.score >= 3)
+    .sort((a, b) => b.score - a.score || a.doc.id.localeCompare(b.doc.id));
+  if (!ranked.length) return [];
+  const max = ranked[0].score;
+  return ranked.filter((r) => r.score >= Math.max(3, max * 0.3)).slice(0, 8);
 }
 
 export async function retrieveWebsiteContext(query: string) {
-  const seedSites = getSeedSites().slice(0, MAX_DISCOVERED_SITES);
-
-  const results = await Promise.all(
-    seedSites.map((site) => fetchSiteChunks(site)),
-  );
-  const allChunks = results.flatMap((result) => result.chunks);
-
-  const ranked = allChunks
-    .map((chunk) => ({
-      ...chunk,
-      score: scoreChunk(chunk, query),
-    }))
-    .filter((chunk) => chunk.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 6);
-
-  const context = ranked
-    .map(
-      (chunk, index) =>
-        `[Source ${index + 1}] ${chunk.site} | ${chunk.title || "Page"} | ${chunk.url}\n${chunk.text}`,
-    )
-    .join("\n\n");
-
-  const sourceMap = new Map<string, RetrievedSource>();
-
-  for (const chunk of ranked) {
-    if (sourceMap.has(chunk.url)) continue;
-
-    const path = pathFromUrl(chunk.url);
-
-    sourceMap.set(chunk.url, {
-      site: chunk.site,
-      title: chunk.title?.trim() || titleFromPath(path),
-      url: chunk.url,
-      path,
-    });
-  }
-
-  const sources = [...sourceMap.values()].slice(0, 6);
-
+  const ranked = rankKnowledge(query);
+  const docs = ranked.map((r) => r.doc);
+  const sources: RetrievedSource[] = docs
+    .filter((d, i) => docs.findIndex((x) => x.url === d.url) === i)
+    .map((d) => ({
+      site: "Octalve",
+      title: d.title,
+      url: d.url,
+      path: new URL(d.url).pathname,
+    }));
   return {
-    context,
+    context: docs
+      .map((d) =>
+        JSON.stringify({ id: d.id, title: d.title, url: d.url, facts: d.text }),
+      )
+      .join("\n"),
     sources,
-    strongMatch:
-      ranked.length > 0 &&
-      (ranked[0].score >= 12 ||
-        (ranked.length > 1 && ranked[0].score + ranked[1].score >= 20)),
+    strongMatch: !!ranked[0] && (ranked[0].exact || ranked[0].score >= 12),
+    documents: docs,
   };
+}
+
+export function supportCta(query: string, docs: readonly PublicDocument[]) {
+  const q = normalize(query);
+  const top = docs[0];
+  if (supportPrivate(q) && projectSupport(q))
+    return {
+      label: "Open Workspace",
+      url: "https://workspace.octalve.com",
+      description: "Sign in to your own project and account.",
+    };
+  if (supportPrivate(q))
+    return {
+      label: "Contact Octalve",
+      url: "https://octalve.com/contact",
+      description: "Connect with our human team about your account or order.",
+    };
+  if (humanSupport(q))
+    return {
+      label: "Contact Octalve",
+      url: "https://octalve.com/contact",
+      description: "Connect with our human team.",
+    };
+  if (!top) return null;
+  if (top.id === "workspace")
+    return {
+      label: "Open Workspace",
+      url: top.url,
+      description: "Access your client project portal.",
+    };
+  return {
+    label:
+      top.kind === "leadership"
+        ? "View leadership profile"
+        : top.kind === "portfolio"
+          ? "View portfolio"
+          : top.kind === "package"
+            ? "View published package"
+            : top.kind === "product"
+              ? "Visit Vault shop"
+              : "Learn more",
+    url: top.url,
+    description: top.title,
+  };
+}
+
+/** Only handle unambiguous first-party facts locally; complex or comparative turns use the model. */
+export function directPublicAnswer(
+  query: string,
+  docs: readonly PublicDocument[],
+): string | null {
+  const q = normalize(query);
+  if (supportPrivate(q))
+    return projectSupport(q)
+      ? "I can help you find the right place, but I cannot access or verify your private project or its payments in this public chat. Please sign in to [Octalve Workspace](https://workspace.octalve.com) or [contact our team](https://octalve.com/contact). Don't share passwords, OTPs or payment card details here."
+      : "I cannot verify private accounts, orders, invoices or payments in this public chat. Please [contact our team](https://octalve.com/contact); for project-related enquiries, sign in to [Octalve Workspace](https://workspace.octalve.com). Don't share passwords, OTPs or payment card details here.";
+  if (
+    /^(who (is|founded) (the )?(octalve|founder of octalve|octalve founder|ceo of octalve|octalve ceo)|who founded octalve|who is the founder|who is the ceo|octalve founder|octalve ceo)$/.test(
+      q,
+    )
+  ) {
+    const founder = PUBLIC_KNOWLEDGE.find(
+      (d) => d.id === "leader-olamide-ismail",
+    )!;
+    return `${founder.text}\n\n[Read his official leadership profile](${founder.url}).`;
+  }
+  if (
+    /^(what (is|does) (octalve )?workspace( do)?|octalve workspace|client portal|what is (the )?client portal)$/.test(
+      q,
+    )
+  ) {
+    return "Octalve Workspace is our client project management portal, built for communication, payment control, project approvals and delivery from request to completion. It is separate from Octalve Node, which is the planned physical workspace.\n\n[Open Octalve Workspace](https://workspace.octalve.com). Sign in to see your own project information.";
+  }
+  if (
+    /^(how (do|can) i contact octalve|contact octalve|octalve contact|what is (octalve s|your|the) (phone number|email address|contact number|office address)|where is octalve located)$/.test(
+      q,
+    )
+  ) {
+    return "You can reach Octalve at **+234 807 345 9090** or **info@octalve.com**. The published office address is Anafaraa Plaza, Behind MIB, 1st Avenue, Gwarimpa, Abuja.\n\n[Contact the Octalve team](https://octalve.com/contact).";
+  }
+  const named = docs.filter(
+    (d) =>
+      d.price &&
+      d.aliases.some((a) => {
+        const alias = normalize(a);
+        return (
+          alias.split(" ").length >= 2 &&
+          [
+            `how much is ${alias}`,
+            `how much is the ${alias}`,
+            `how much does ${alias} cost`,
+            `how much does the ${alias} cost`,
+            `price of ${alias}`,
+            `price of the ${alias}`,
+            `${alias} price`,
+            `${alias} cost`,
+            `what is the price of ${alias}`,
+            `what is the price of the ${alias}`,
+            `how much is ${d.model} ${alias}`,
+            `how much is octalve ${d.model} ${alias}`,
+          ].includes(q)
+        );
+      }),
+  );
+  if (named.length !== 1) return null;
+  const doc = named[0];
+  return `The published price for **${doc.title}** is **${doc.price}**.\n\n[View the official ${doc.kind === "product" ? "shop" : "package page"}](${doc.url}) to confirm current terms before ordering.`;
 }

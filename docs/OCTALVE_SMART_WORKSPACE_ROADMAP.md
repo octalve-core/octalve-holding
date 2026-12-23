@@ -138,3 +138,11 @@ https://better-auth.com/docs/concepts/typescript), OWASP API object authorizatio
 (https://api-security.owasp.org/editions/2023/en/0xa1-broken-object-level-authorization/),
 Vercel function duration (https://vercel.com/docs/functions/configuring-functions/duration),
 Sentence Transformers reranking (https://sbert.net/examples/sentence_transformer/applications/retrieve_rerank/README.html).
+
+## 23 December 2026 — knowledge foundation implementation
+
+Phase 02 public source catalogue and deterministic facts; Phase 03 lexical
+retrieval baseline and role-safe provider messages implemented. Review
+[OCTALVE_SMART_KNOWLEDGE.md](OCTALVE_SMART_KNOWLEDGE.md) for exact coverage,
+tests, constraints, and remaining gates. Embeddings, managed vector index,
+authenticated tools, support ticketing, learning and dashboard are not live.

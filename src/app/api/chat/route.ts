@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { generateAnswerStream } from "@/lib/ai/answer";
-import { retrieveWebsiteContext } from "@/lib/ai/retrieve";
-import { selectPrimaryCta } from "@/lib/ai/octalve-links";
+import { generateAnswerStream } from "../../../lib/ai/answer";
 import {
-  detectBusinessContext,
-  detectOctalveModels,
-  getPromptSuggestionsFromMatches,
-} from "@/lib/ai/octalve-models";
+  buildRetrievalQuery,
+  directPublicAnswer,
+  retrieveWebsiteContext,
+  supportCta,
+} from "../../../lib/ai/retrieve";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,15 +40,6 @@ function normalizeMessages(input: unknown): ChatMessage[] {
     .slice(-12);
 }
 
-function buildRetrievalQuery(messages: ChatMessage[]) {
-  const recentUserMessages = messages
-    .filter((message) => message.role === "user")
-    .slice(-3)
-    .map((message) => message.content);
-
-  return recentUserMessages.join(" \n ");
-}
-
 function toSseFrame(event: string, payload: unknown) {
   return `event: ${event}\ndata: ${JSON.stringify(payload)}\n\n`;
 }
@@ -58,39 +48,40 @@ function userFacingErrorMessage() {
   return "Octalve Smart could not complete the live AI response right now. Please try again in a moment.";
 }
 
-/** Bound customer-facing retrieval latency without cancelling shared crawler refreshes. */
-async function retrieveWithDeadline(query: string, signal: AbortSignal) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let listener: (() => void) | undefined;
+const MAX_BODY_BYTES = 128_000;
+
+async function readBoundedBody(request: NextRequest) {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const decoder = new TextDecoder();
+  let bytes = 0;
+  let raw = "";
   try {
-    return await Promise.race([
-      retrieveWebsiteContext(query),
-      new Promise<never>((_, reject) => {
-        listener = () => reject(new Error("Request cancelled"));
-        if (signal.aborted) listener();
-        else signal.addEventListener("abort", listener, { once: true });
-        timer = setTimeout(
-          () => reject(new Error("Retrieval timed out")),
-          12_000,
-        );
-      }),
-    ]);
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) return raw + decoder.decode();
+      bytes += value.byteLength;
+      if (bytes > MAX_BODY_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        return null;
+      }
+      raw += decoder.decode(value, { stream: true });
+    }
   } finally {
-    if (timer) clearTimeout(timer);
-    if (listener) signal.removeEventListener("abort", listener);
+    reader.releaseLock();
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
-    if (Number(request.headers.get("content-length")) > 128_000) {
+    if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) {
       return NextResponse.json(
         { error: "Request too large." },
         { status: 413 },
       );
     }
-    const raw = await request.text();
-    if (raw.length > 128_000)
+    const raw = await readBoundedBody(request);
+    if (raw === null)
       return NextResponse.json(
         { error: "Request too large." },
         { status: 413 },
@@ -105,19 +96,13 @@ export async function POST(request: NextRequest) {
     const latestUserMessage = [...messages]
       .reverse()
       .find((message) => message.role === "user");
-    if (!latestUserMessage?.content)
+    if (!latestUserMessage?.content || messages.at(-1)?.role !== "user")
       return NextResponse.json(
         { error: "A user message is required." },
         { status: 400 },
       );
 
     const retrievalQuery = buildRetrievalQuery(messages);
-    const businessContext = detectBusinessContext(latestUserMessage.content);
-    const recommendedModels = detectOctalveModels(
-      latestUserMessage.content,
-      businessContext,
-      3,
-    );
     const encoder = new TextEncoder();
     const abort = new AbortController();
     const deadline = AbortSignal.timeout(56_000);
@@ -137,51 +122,44 @@ export async function POST(request: NextRequest) {
         let wroteAnyText = false;
         try {
           send("status", { phase: "retrieving" });
-          let retrieval = {
-            context: "",
-            sources: [] as Awaited<
-              ReturnType<typeof retrieveWebsiteContext>
-            >["sources"],
-            strongMatch: false,
-          };
-          try {
-            retrieval = await retrieveWithDeadline(retrievalQuery, signal);
-          } catch {
-            if (signal.aborted) throw new Error("Request cancelled");
-            console.warn(
-              "[api/chat] Knowledge retrieval unavailable; using existing guided fallback.",
-            );
-          }
+          const retrieval = await retrieveWebsiteContext(retrievalQuery);
           if (signal.aborted) throw new Error("Request cancelled");
           send("meta", {
             sources: retrieval.sources,
             mode: retrieval.strongMatch ? "website-first" : "fallback-guided",
-            prompts: getPromptSuggestionsFromMatches(
-              latestUserMessage.content,
-              businessContext,
-              recommendedModels,
+            prompts:
+              retrieval.documents[0]?.id === "workspace"
+                ? ["How do I contact Octalve?", "What is Octalve Workspace?"]
+                : [
+                    "What services does Octalve provide?",
+                    "How do I contact Octalve?",
+                  ],
+            cta: supportCta(
+              retrievalQuery,
+              retrieval.strongMatch ? retrieval.documents : [],
             ),
-            cta: selectPrimaryCta({
-              text: latestUserMessage.content,
-              businessContext,
-              recommendedModels,
-              sources: retrieval.sources,
-            }),
           });
           send("status", { phase: "generating" });
-          for await (const chunk of generateAnswerStream({
-            messages,
-            context: retrieval.context,
-            strongMatch: retrieval.strongMatch,
-            sources: retrieval.sources,
-            recommendedModels,
-            signal,
-          })) {
-            if (signal.aborted) throw new Error("Request cancelled");
-            if (!chunk) continue;
-            if (chunk.trim()) wroteAnyText = true;
-            send("delta", { text: chunk });
-          }
+          const direct = directPublicAnswer(
+            latestUserMessage.content,
+            retrieval.documents,
+          );
+          if (direct) {
+            wroteAnyText = true;
+            send("delta", { text: direct });
+          } else
+            for await (const chunk of generateAnswerStream({
+              messages,
+              context: retrieval.context,
+              strongMatch: retrieval.strongMatch,
+              sources: retrieval.sources,
+              signal,
+            })) {
+              if (signal.aborted) throw new Error("Request cancelled");
+              if (!chunk) continue;
+              if (chunk.trim()) wroteAnyText = true;
+              send("delta", { text: chunk });
+            }
           if (!wroteAnyText) throw new Error("No text returned");
           send("done", { ok: true });
         } catch {
@@ -210,7 +188,7 @@ export async function POST(request: NextRequest) {
     return new Response(stream, {
       headers: {
         "Content-Type": "text/event-stream; charset=utf-8",
-        "Cache-Control": "no-cache, no-transform",
+        "Cache-Control": "no-store, no-transform",
         Connection: "keep-alive",
         "X-Accel-Buffering": "no",
       },
