@@ -2053,6 +2053,7 @@
 "use client";
 
 import { lockPageScroll } from "@/lib/page-scroll-lock";
+import HeaderWorldClock from "./header-world-clock";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -2475,6 +2476,8 @@ function HeaderSearch({ onNavigate }: { onNavigate?: () => void }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
   const [focused, setFocused] = useState(false);
+  const [clockOpen, setClockOpen] = useState(false);
+  const searchRef = useRef<HTMLDivElement>(null);
 
   const results = useMemo(() => {
     const value = query.trim().toLowerCase();
@@ -2484,9 +2487,21 @@ function HeaderSearch({ onNavigate }: { onNavigate?: () => void }) {
       .slice(0, 6);
   }, [query]);
 
+  useEffect(() => {
+    function onPointerDown(event: PointerEvent) {
+      if (!searchRef.current?.contains(event.target as Node)) {
+        setFocused(false);
+        setClockOpen(false);
+      }
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, []);
+
   function go(href: string) {
     setQuery("");
     setFocused(false);
+    setClockOpen(false);
     onNavigate?.();
     if (href.startsWith("http")) {
       window.location.href = href;
@@ -2496,49 +2511,82 @@ function HeaderSearch({ onNavigate }: { onNavigate?: () => void }) {
   }
 
   return (
-    <div className="relative w-full 2xl:max-w-[420px]">
-      <div className="relative">
-        <Search className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-white/54" />
-        <input
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          onFocus={() => setFocused(true)}
-          onBlur={() => window.setTimeout(() => setFocused(false), 140)}
+    <div ref={searchRef} className="@container/search relative w-full 2xl:max-w-[420px]">
+      <div className="flex h-[42px] w-full min-w-0 items-center rounded-full border border-white/8 bg-black transition focus-within:border-[#2878EB]/65">
+        <div
+          className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-l-full pl-3 pr-2 @min-[340px]/search:pl-4"
+          onBlur={(event) => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+          }}
           onKeyDown={(event) => {
-            if (event.key === "Enter" && results[0]) {
-              event.preventDefault();
-              go(results[0].href);
+            if (event.key === "Escape" && focused && results.length > 0) {
+              event.stopPropagation();
+              searchRef.current?.querySelector("input")?.focus();
+              setFocused(false);
             }
           }}
-          placeholder="Search"
-          className="h-[42px] w-full rounded-full border border-white/8 bg-black px-12 pr-4 text-[15px] text-white placeholder:text-white/48 outline-none transition focus:border-[#2878EB]/65"
+        >
+          <Search aria-hidden="true" className="pointer-events-none h-4 w-4 shrink-0 text-white/54 @min-[340px]/search:h-5 @min-[340px]/search:w-5" />
+          <input
+            type="search"
+            aria-label="Search Octalve"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setClockOpen(false);
+              setFocused(true);
+            }}
+            onFocus={() => {
+              setClockOpen(false);
+              setFocused(true);
+            }}
+            onClick={() => {
+              setClockOpen(false);
+              setFocused(true);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && results[0]) {
+                event.preventDefault();
+                go(results[0].href);
+              }
+            }}
+            placeholder="Search"
+            className="h-full w-full min-w-0 bg-transparent text-[15px] text-white placeholder:text-white/48 outline-none"
+          />
+
+          {focused && !clockOpen && results.length > 0 ? (
+            <div className="absolute left-0 right-0 top-[calc(100%+10px)] z-[95]">
+              <DropdownPanel className="overflow-hidden p-1.5">
+                {results.map((item) => (
+                  <button
+                    key={`${item.group}-${item.label}`}
+                    type="button"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => go(item.href)}
+                    className="flex w-full items-center justify-between rounded-[14px] px-3.5 py-3 text-left transition hover:bg-white/6"
+                  >
+                    <span>
+                      <span className="block text-sm font-medium text-white">{item.label}</span>
+                      <span className="mt-0.5 block text-[11px] uppercase tracking-[0.14em] text-white/45">
+                        {item.group}
+                      </span>
+                    </span>
+                    <ChevronRight className="h-4 w-4 text-white/40" />
+                  </button>
+                ))}
+              </DropdownPanel>
+            </div>
+          ) : null}
+        </div>
+
+        <HeaderWorldClock
+          open={clockOpen}
+          onOpenChange={(open) => {
+            setClockOpen(open);
+            if (open) setFocused(false);
+          }}
         />
       </div>
-
-      {focused && results.length > 0 ? (
-        <div className="absolute left-0 right-0 top-[calc(100%+10px)] z-[95]">
-          <DropdownPanel className="overflow-hidden p-1.5">
-            {results.map((item) => (
-              <button
-                key={`${item.group}-${item.label}`}
-                type="button"
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => go(item.href)}
-                className="flex w-full items-center justify-between rounded-[14px] px-3.5 py-3 text-left transition hover:bg-white/6"
-              >
-                <span>
-                  <span className="block text-sm font-medium text-white">{item.label}</span>
-                  <span className="mt-0.5 block text-[11px] uppercase tracking-[0.14em] text-white/45">
-                    {item.group}
-                  </span>
-                </span>
-                <ChevronRight className="h-4 w-4 text-white/40" />
-              </button>
-            ))}
-          </DropdownPanel>
-        </div>
-      ) : null}
     </div>
   );
 }
