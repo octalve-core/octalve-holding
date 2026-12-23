@@ -39,7 +39,7 @@ try {
   const { retrieveWebsiteContext } = require(
     path.join(out, "lib/ai/retrieve.js"),
   );
-  const { corpusVersion, EMBEDDING_MODEL, workspaceRequest } = require(
+  const { corpusVersion, EMBEDDING_MODEL, embeddingConfigured, workspaceRequest } = require(
     path.join(out, "lib/ai/workspace.js"),
   );
   process.env.SMART_HYBRID_ENABLED = hybrid ? "true" : "false";
@@ -49,7 +49,7 @@ try {
     hybrid &&
     (!process.env.SMART_WORKSPACE_URL ||
       !process.env.SMART_WORKSPACE_SERVICE_TOKEN ||
-      !(process.env.SMART_EMBEDDING_API_KEY || process.env.OPENAI_API_KEY) ||
+      !embeddingConfigured() ||
       process.env.SMART_WORKSPACE_ENABLED !== "true")
   )
     throw new Error(
