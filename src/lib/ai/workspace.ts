@@ -41,7 +41,7 @@ export function gatewayEnabled() {
 export async function workspaceRequest(
   action: string,
   payload: object,
-  options: { signal?: AbortSignal; index?: boolean } = {},
+  options: { signal?: AbortSignal; index?: boolean; benchmark?: boolean } = {},
 ) {
   const origin = new URL(
     process.env.SMART_WORKSPACE_URL || "https://workspace.octalve.com",
@@ -52,7 +52,7 @@ export async function workspaceRequest(
     ? process.env.SMART_WORKSPACE_INDEX_TOKEN
     : process.env.SMART_WORKSPACE_SERVICE_TOKEN;
   if (!token || token.length < 32) throw new Error("Workspace unavailable");
-  const deadline = AbortSignal.timeout(options.index ? 90_000 : 4000);
+  const deadline = AbortSignal.timeout(options.index ? 90_000 : options.benchmark ? 15_000 : 4000);
   const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
   const cookie = await previewCookie(origin, signal);
   const response = await fetch(new URL("/api/smart/internal", origin), {
@@ -67,7 +67,7 @@ export async function workspaceRequest(
     body: JSON.stringify({ action, ...payload }),
     signal,
   });
-  if (!response.ok) throw new Error("Workspace request failed");
+  if (!response.ok) throw new Error(`Workspace request failed (HTTP ${response.status})`);
   return response.json();
 }
 
@@ -87,6 +87,7 @@ export async function embed(
   signal?: AbortSignal,
   onMetric?: MetricSink,
   kind: "query" | "document" = "query",
+  benchmark = false,
 ): Promise<number[][]> {
   const started = performance.now();
   let outcome: "complete" | "failed" | "cancelled" = "failed";
@@ -96,7 +97,7 @@ export async function embed(
       process.env.SMART_EMBEDDING_API_KEY ||
       (EMBEDDING_PROVIDER === "gemini" ? process.env.GEMINI_API_KEY : process.env.OPENAI_API_KEY);
     if (!key) throw new Error("Embedding provider unavailable");
-    const timeout = AbortSignal.timeout(input.length > 1 ? 60_000 : 2500);
+    const timeout = AbortSignal.timeout(input.length > 1 ? 60_000 : benchmark ? 15_000 : 2500);
     const combinedSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
     if (EMBEDDING_PROVIDER === "gemini") {
       const model = "models/" + EMBEDDING_MODEL;
@@ -210,11 +211,11 @@ export async function semanticSearch(
   )
     return [];
   try {
-    const [vector] = await embed([query], signal, onMetric);
+    const [vector] = await embed([query], signal, onMetric, "query", strict);
     const result = await workspaceRequest(
       "search",
       { version: corpusVersion, model: EMBEDDING_MODEL, vector },
-      { signal },
+      { signal, benchmark: strict },
     );
     if (result.version !== corpusVersion || !Array.isArray(result.hits) || !result.hits.length) {
       if (strict) throw new Error("Semantic index is missing or mismatched");
@@ -229,8 +230,12 @@ export async function semanticSearch(
           h.score <= 1,
       )
       .slice(0, 8);
-  } catch {
-    if (strict) throw new Error("Semantic benchmark request failed");
+  } catch (error) {
+    if (strict) {
+      const message = error instanceof Error ? error.message : "";
+      const safe = /^(?:Gemini embedding provider failed \(HTTP \d{3}\)|Workspace request failed \(HTTP \d{3}\)|Embedding provider failed \(HTTP \d{3}, [a-z_]+\)|Invalid Gemini embedding(?: response| norm)?|Invalid normalized Gemini embedding|Semantic index is missing or mismatched)$/.test(message) ? message : error instanceof Error && error.name === "TimeoutError" ? "Request timed out" : "Unclassified request failure";
+      throw new Error("Semantic benchmark request failed: " + safe);
+    }
     return []; // lexical retrieval remains authoritative during outages
   }
 }

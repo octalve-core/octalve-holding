@@ -89,7 +89,19 @@ try {
     .digest("hex");
   const rows = [];
   for (const c of cases) {
-    const result = await retrieveWebsiteContext(c.query, undefined, undefined, undefined, hybrid);
+    let result;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        result = await retrieveWebsiteContext(c.query, undefined, undefined, undefined, hybrid);
+        break;
+      } catch (error) {
+        // Benchmark-only backoff; no retries are added to the customer request path.
+        if (attempt >= 2 || !/HTTP (429|502|503|504)\)|Request timed out/.test(error.message))
+          throw new Error(`Benchmark case ${rows.length + 1}/${cases.length} failed: ${error.message}`);
+        console.log(`Benchmark case ${rows.length + 1}: retrying a transient failure`);
+        await new Promise(resolve => setTimeout(resolve, 1000 * (attempt + 1) * 10));
+      }
+    }
     const ids = result.documents.slice(0, 5).map((d) => d.id);
     const found = c.expected.filter((id) => ids.includes(id));
     const first = ids.findIndex((id) => c.expected.includes(id));
