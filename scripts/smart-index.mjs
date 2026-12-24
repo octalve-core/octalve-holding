@@ -62,6 +62,7 @@ try {
       const batch = docs.slice(i, i + 20);
       const vectors = await embed(
         batch.map((d) => [d.title, d.aliases.join(", "), d.text].join("\n")),
+        undefined, undefined, "document",
       );
       batch.forEach((d, j) =>
         entries.push({ id: d.id, embedding: vectors[j] }),

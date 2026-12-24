@@ -13,7 +13,12 @@ import {
 import { PUBLIC_KNOWLEDGE } from "./knowledge/catalog";
 import { previewCookie } from "./preview-access";
 
-export const EMBEDDING_MODEL = "text-embedding-3-small";
+export const EMBEDDING_PROVIDER = process.env.SMART_EMBEDDING_PROVIDER === "gemini" ? "gemini" : "openai";
+export const EMBEDDING_MODEL = EMBEDDING_PROVIDER === "gemini" ? "gemini-embedding-001" : "text-embedding-3-small";
+export function embeddingConfigured() {
+  return Boolean(process.env.SMART_EMBEDDING_API_KEY ||
+    (EMBEDDING_PROVIDER === "gemini" ? process.env.GEMINI_API_KEY : process.env.OPENAI_API_KEY));
+}
 export const DIMENSIONS = 768;
 export const corpusVersion = createHash("sha256")
   .update(
@@ -81,15 +86,48 @@ export async function embed(
   input: string[],
   signal?: AbortSignal,
   onMetric?: MetricSink,
+  kind: "query" | "document" = "query",
 ): Promise<number[][]> {
   const started = performance.now();
   let outcome: "complete" | "failed" | "cancelled" = "failed";
   let inputTokens: number | null = null;
   try {
     const key =
-      process.env.SMART_EMBEDDING_API_KEY || process.env.OPENAI_API_KEY;
+      process.env.SMART_EMBEDDING_API_KEY ||
+      (EMBEDDING_PROVIDER === "gemini" ? process.env.GEMINI_API_KEY : process.env.OPENAI_API_KEY);
     if (!key) throw new Error("Embedding provider unavailable");
     const timeout = AbortSignal.timeout(input.length > 1 ? 60_000 : 2500);
+    const combinedSignal = signal ? AbortSignal.any([signal, timeout]) : timeout;
+    if (EMBEDDING_PROVIDER === "gemini") {
+      const model = "models/" + EMBEDDING_MODEL;
+      const taskType = kind === "document" ? "RETRIEVAL_DOCUMENT" : "RETRIEVAL_QUERY";
+      const requests = input.map(text => ({
+        model, content: { parts: [{ text }] }, taskType, outputDimensionality: DIMENSIONS,
+      }));
+      const single = requests.length === 1;
+      const result = await fetch("https://generativelanguage.googleapis.com/v1beta/" + model + (single ? ":embedContent" : ":batchEmbedContents"), {
+        method: "POST", redirect: "error", cache: "no-store",
+        headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+        body: JSON.stringify(single ? requests[0] : { requests }),
+        signal: combinedSignal,
+      });
+      if (!result.ok) throw new Error(`Gemini embedding provider failed (HTTP ${result.status})`);
+      const json = await result.json();
+      const data = single ? [json.embedding] : json.embeddings;
+      if (!Array.isArray(data) || data.length !== input.length) throw new Error("Invalid Gemini embedding response");
+      const vectors = data.map(entry => {
+        const values = entry?.values;
+        if (!Array.isArray(values) || values.length !== DIMENSIONS || !values.every(v => typeof v === "number" && Number.isFinite(v))) throw new Error("Invalid Gemini embedding");
+        const norm = Math.hypot(...values);
+        if (!Number.isFinite(norm) || norm <= 0) throw new Error("Invalid Gemini embedding norm");
+        const normalized = values.map(v => v / norm);
+        if (!validVector(normalized)) throw new Error("Invalid normalized Gemini embedding");
+        return normalized;
+      });
+      inputTokens = usageCount(json.usageMetadata?.promptTokenCount);
+      outcome = "complete";
+      return vectors;
+    }
     const result = await fetch("https://api.openai.com/v1/embeddings", {
       method: "POST",
       redirect: "error",
@@ -103,12 +141,12 @@ export async function embed(
         dimensions: DIMENSIONS,
         input,
       }),
-      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      signal: combinedSignal,
     });
     if (!result.ok) {
       // Never log provider bodies or exception messages: they can echo credentials or inputs.
       const error = await result.json().catch(() => null);
-      const known = new Set(["insufficient_quota", "invalid_api_key", "rate_limit_exceeded", "model_not_found", "invalid_request_error", "permission_denied", "billing_hard_limit_reached", "invalid_api_key", "account_deactivated"]);
+      const known = new Set(["insufficient_quota", "invalid_api_key", "rate_limit_exceeded", "model_not_found", "invalid_request_error", "permission_denied", "billing_hard_limit_reached", "account_deactivated"]);
       const code = [error?.error?.code, error?.error?.type].find((value) => typeof value === "string" && known.has(value)) ?? "unclassified";
       throw new Error(`Embedding provider failed (HTTP ${result.status}, ${code})`);
     }
@@ -133,7 +171,7 @@ export async function embed(
     return vectors;
   } finally {
     onMetric?.({
-      provider: "openai",
+      provider: EMBEDDING_PROVIDER,
       model: EMBEDDING_MODEL,
       operation: "embedding",
       outcome:

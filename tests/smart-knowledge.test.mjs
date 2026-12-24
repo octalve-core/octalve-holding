@@ -763,3 +763,32 @@ test("embedding provider errors report a safe status and code without echoing se
     if(previousKey===undefined) delete process.env.SMART_EMBEDDING_API_KEY;else process.env.SMART_EMBEDDING_API_KEY=previousKey;
   }
 });
+
+test("Gemini document and query embeddings are normalized and version-isolated", () => {
+  const workspace = path.join(output, "lib/ai/workspace.js");
+  const openai = require(workspace);
+  const run = spawnSync(process.execPath, ["-e", `
+    const assert = require("node:assert/strict");
+    const w = require(${JSON.stringify(workspace)});
+    assert.equal(w.EMBEDDING_MODEL, "gemini-embedding-001");
+    assert.notEqual(w.corpusVersion, ${JSON.stringify(openai.corpusVersion)});
+    let calls = 0;
+    global.fetch = async (url, options) => {
+      const body = JSON.parse(options.body);
+      const doc = calls++ === 0;
+      assert.equal(options.headers["x-goog-api-key"], "synthetic");
+      assert.ok(String(url).endsWith(doc ? ":batchEmbedContents" : ":embedContent"));
+      const requests = doc ? body.requests : [body];
+      assert.ok(requests.every(r => r.outputDimensionality === 768 && r.taskType === (doc ? "RETRIEVAL_DOCUMENT" : "RETRIEVAL_QUERY")));
+      const e = { values: Array(768).fill(0.4) };
+      return new Response(JSON.stringify(doc ? { embeddings: [e,e] } : { embedding: e }));
+    };
+    (async () => {
+      const docs = await w.embed(["public one", "public two"], undefined, undefined, "document");
+      const q = await w.embed(["public question"]);
+      assert.equal(docs.length, 2);
+      assert.ok([...docs, ...q].every(v => w.validVector(v) && Math.abs(Math.hypot(...v) - 1) < 1e-8));
+    })().catch(error => { console.error(error.message); process.exitCode = 1; });
+  `], {env: {...process.env, SMART_EMBEDDING_PROVIDER: "gemini", SMART_EMBEDDING_API_KEY: "synthetic"}, encoding:"utf8"});
+  assert.equal(run.status, 0, run.stdout + run.stderr);
+});
