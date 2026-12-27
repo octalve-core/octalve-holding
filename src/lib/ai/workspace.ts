@@ -12,6 +12,7 @@ import {
 } from "node:crypto";
 import { PUBLIC_KNOWLEDGE } from "./knowledge/catalog";
 import { previewCookie } from "./preview-access";
+import { approvedHybrid } from "./hybrid-approval";
 
 export const EMBEDDING_PROVIDER = process.env.SMART_EMBEDDING_PROVIDER === "gemini" ? "gemini" : "openai";
 export const EMBEDDING_MODEL = EMBEDDING_PROVIDER === "gemini" ? "gemini-embedding-001" : "text-embedding-3-small";
@@ -206,8 +207,7 @@ export async function semanticSearch(
     !gatewayEnabled() ||
     process.env.SMART_HYBRID_ENABLED !== "true" ||
     !mayEmbed(query) ||
-    (process.env.SMART_ADMIN_CONTROL_ENABLED === "true" &&
-      (!policy?.hybrid || policy.approvedVersion !== corpusVersion))
+    !approvedHybrid(policy, corpusVersion, strict)
   )
     return [];
   try {
@@ -302,13 +302,11 @@ export async function readSmallRequest(request: Request) {
   }
 }
 
-let policyCache: { value: RuntimePolicy; expires: number } | null = null;
 export async function loadRuntimePolicy(
   signal?: AbortSignal,
 ): Promise<RuntimePolicy | null> {
   if (process.env.SMART_ADMIN_CONTROL_ENABLED !== "true" || !gatewayEnabled())
     return null;
-  if (policyCache && policyCache.expires > Date.now()) return policyCache.value;
   try {
     const p = await workspaceRequest(
       "policy",
@@ -331,7 +329,6 @@ export async function loadRuntimePolicy(
       )
     )
       return null;
-    policyCache = { value: p, expires: Date.now() + 30000 };
     return p;
   } catch {
     return null;
