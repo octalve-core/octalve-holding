@@ -644,7 +644,13 @@ test("hybrid retrieval preserves deterministic facts and ignores stale index", a
       (await retrieveWebsiteContext(query)).documents,
       rankKnowledge(query).map((r) => r.doc),
     );
-    assert.equal(calls, 2);
+    assert.equal(calls, 0, "missing approval never contacts providers");
+    const approved = { revision: 1, approvedVersion: corpusVersion, hybrid: true, preferredProvider: "environment", allowFallback: true };
+    assert.deepEqual(
+      (await retrieveWebsiteContext(query, undefined, undefined, approved)).documents,
+      rankKnowledge(query).map((r) => r.doc),
+    );
+    assert.equal(calls, 2, "approved version can query the index but stale responses are ignored");
   } finally {
     globalThis.fetch = original;
     for (const k of keys)
